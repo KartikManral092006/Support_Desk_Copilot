@@ -70,7 +70,7 @@ class RunOutput(BaseModel):
     category: Category | None
     urgency: Urgency | None
     escalated: bool
-    escalation_reason: Literal["model", "triage", "drafter", "reviewer", "invalid_output", "low_retrieval_score"] | None
+    escalation_reason: Literal["model", "triage", "drafter", "reviewer", "invalid_output", "low_retrieval_score", "revision_limit"] | None
     reply: str
     cited_chunk_ids: list[str]
     passages: list[RetrievedPassage]

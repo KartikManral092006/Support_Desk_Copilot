@@ -161,6 +161,6 @@ The metrics now strip brackets and spaces from cited ids before comparing. Promp
 
 The other dev runs had no bracketed ids, so their numbers did not change. The no-reviewer dev run `20261221-144743` gained the "escalated or flagged" numbers it was scored without; its existing numbers stayed the same.
 
-The two v1 runs (`20261221-141140`, `20261221-143102`) could not be re-scored. Their outputs use the escalation reason `revision_limit`, which the schema dropped when the reviewer became advisory, so they no longer load. They contain no bracketed ids, so their citation numbers are unaffected.
+The two v1 runs (`20261221-141140`, `20261221-143102`) use the escalation reason `revision_limit`, which the schema dropped when the reviewer became advisory, so they stopped loading: they could not be re-scored, and the Evaluation page could not show them ticket by ticket. The schema accepts `revision_limit` again so old runs load; no current pipeline step produces it. Re-scoring them added the "escalated or flagged" numbers, which equal their escalation numbers because v1 never flagged a draft; no existing number changed. They contain no bracketed ids.
 
 The ticket page matched cited ids exactly too, so the Sources panel showed a bracketed citation as "Not cited" and the citation list under the draft said the search did not return it. The page now strips the brackets the same way before matching. The stored outputs keep the ids as the model wrote them.

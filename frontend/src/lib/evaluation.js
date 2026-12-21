@@ -207,6 +207,7 @@ export const REASON = {
   low_retrieval_score: 'low search score',
   drafter: 'drafter',
   reviewer: 'reviewer',
+  revision_limit: 'reviewer revision limit',
   invalid_output: 'unreadable output',
   model: 'model',
 }
