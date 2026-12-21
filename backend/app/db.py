@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS runs (
     escalation_reason TEXT,
     review_verdict TEXT,
     error TEXT,
+    passages_json TEXT,
     started_at TEXT NOT NULL,
     finished_at TEXT
 );
@@ -83,7 +84,15 @@ def connect(path: str | Path | None = None) -> sqlite3.Connection:
     if str(path) != ":memory:":
         conn.execute("PRAGMA journal_mode = WAL")
     conn.executescript(SCHEMA)
+    _migrate(conn)
     return conn
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(runs)")}
+    if "passages_json" not in columns:
+        conn.execute("ALTER TABLE runs ADD COLUMN passages_json TEXT")
+        conn.commit()
 
 
 ACTIVE_STATUSES = ("queued", "running")
@@ -171,8 +180,11 @@ def finish_run(conn: sqlite3.Connection, run_id: str, ticket_id: str, output: Ru
     with conn:
         conn.execute(
             """UPDATE runs SET final_status = ?, category = ?, urgency = ?, escalation_reason = ?, review_verdict = ?,
-                              finished_at = ? WHERE id = ?""",
-            (status, output.category, output.urgency, output.escalation_reason, output.review_verdict, now(), run_id),
+                              passages_json = ?, finished_at = ? WHERE id = ?""",
+            (
+                status, output.category, output.urgency, output.escalation_reason, output.review_verdict,
+                json.dumps([p.model_dump() for p in output.passages]), now(), run_id,
+            ),
         )
         if not output.escalated:
             conn.execute(
@@ -225,6 +237,8 @@ def get_run(conn: sqlite3.Connection, run_id: str) -> dict[str, Any] | None:
             draft[key] = json.loads(draft[key])
         draft["passages"] = json.loads(draft.pop("passages_json"))
     run["draft"] = draft
+    stored = run.pop("passages_json")
+    run["passages"] = json.loads(stored) if stored is not None else (draft["passages"] if draft else [])
     run["decision"] = _row(conn.execute("SELECT * FROM decisions WHERE run_id = ?", (run_id,)).fetchone())
     return run
 
@@ -258,7 +272,8 @@ def get_ticket(conn: sqlite3.Connection, ticket_id: str) -> dict[str, Any] | Non
 
 def list_tickets(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     rows = conn.execute(
-        """SELECT t.id, t.subject, t.status, t.created_at, r.id AS run_id, r.category, r.urgency, r.escalation_reason
+        """SELECT t.id, t.subject, substr(t.body, 1, 160) AS preview, t.status, t.created_at,
+                  r.id AS run_id, r.category, r.urgency, r.escalation_reason
            FROM tickets t
            LEFT JOIN runs r ON r.rowid = (SELECT rowid FROM runs WHERE ticket_id = t.id ORDER BY started_at DESC, rowid DESC LIMIT 1)
            ORDER BY t.created_at DESC, t.rowid DESC"""

@@ -78,6 +78,15 @@ def test_escalated_ticket_has_no_draft(conn):
     assert events[-1] == {"type": "run_finished", "run_id": result["run_id"], "status": "escalated", "escalation_reason": "triage"}
 
 
+def test_escalated_run_keeps_the_passages_it_found(conn):
+    model = ScriptedModel(TriageResult=[TRIAGE_OK], SearchQuery=[QUERY], DraftReply=[{**DRAFT, "answerable": False}])
+    result = submit(conn, model=model)
+    run = db.get_run(conn, result["run_id"])
+    assert run["escalation_reason"] == "drafter" and run["draft"] is None
+    assert [p["chunk_id"] for p in run["passages"]] == ["refund-timing#0"]
+    assert run["steps"][-1]["output"]["answerable"] is False
+
+
 def test_pipeline_crash_marks_run_as_error_and_keeps_earlier_steps(conn):
     calls = []
 
@@ -153,6 +162,7 @@ def test_list_tickets_shows_latest_status_and_labels(conn):
     rows = {r["id"]: r for r in db.list_tickets(conn)}
     assert rows[first["ticket_id"]]["status"] == "approved" and rows[first["ticket_id"]]["category"] == "returns"
     assert rows[second["ticket_id"]]["status"] == "escalated" and rows[second["ticket_id"]]["escalation_reason"] == "triage"
+    assert rows[first["ticket_id"]]["preview"] == "where is my refund"
 
 
 def test_database_survives_reconnect(tmp_path):
@@ -164,3 +174,18 @@ def test_database_survives_reconnect(tmp_path):
     assert db.get_ticket(reopened, result["ticket_id"])["status"] == "awaiting_human"
     assert record_decision(reopened, result["run_id"], "approve") == "approved"
     reopened.close()
+
+
+def test_old_database_gets_the_passages_column(tmp_path):
+    import sqlite3
+    path = tmp_path / "old.db"
+    old = sqlite3.connect(path)
+    old.executescript(db.SCHEMA.replace("    passages_json TEXT,\n    started_at", "    started_at"))
+    old.close()
+    conn = db.connect(path)
+    assert "passages_json" in {r["name"] for r in conn.execute("PRAGMA table_info(runs)")}
+    result = submit(conn)
+    assert db.get_run(conn, result["run_id"])["passages"][0]["chunk_id"] == "refund-timing#0"
+    conn.execute("UPDATE runs SET passages_json = NULL WHERE id = ?", (result["run_id"],))
+    assert db.get_run(conn, result["run_id"])["passages"][0]["chunk_id"] == "refund-timing#0"
+    conn.close()
