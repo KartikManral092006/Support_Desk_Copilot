@@ -9,7 +9,7 @@ import { api } from '@/lib/api'
 const MAX_SUBJECT = 200
 const MAX_BODY = 5000
 
-export function NewTicketForm({ onCancel }) {
+export function NewTicketForm({ onCancel, onCreated, bare = false }) {
   const navigate = useNavigate()
   const [subject, setSubject] = useState('')
   const [body, setBody] = useState('')
@@ -26,6 +26,7 @@ export function NewTicketForm({ onCancel }) {
     setError('')
     try {
       const created = await api.createTicket(subject.trim(), body.trim())
+      onCreated?.(created)
       navigate(`/tickets/${created.ticket_id}`)
     } catch (err) {
       setError(err.message)
@@ -34,14 +35,16 @@ export function NewTicketForm({ onCancel }) {
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-5 rounded-md border bg-sheet p-5 md:p-6" noValidate>
-      <div>
-        <h2 className="text-xl font-semibold">New ticket</h2>
-        <p className="mt-1 text-sm text-ink-soft">
-          Paste a customer message. The copilot will triage it, search the help articles and draft a reply for you to
-          check.
-        </p>
-      </div>
+    <form onSubmit={submit} className={bare ? 'grid gap-5' : 'grid gap-5 rounded-md border bg-sheet p-5 md:p-6'} noValidate>
+      {!bare && (
+        <div>
+          <h2 className="text-xl font-semibold">New ticket</h2>
+          <p className="mt-1 text-sm text-ink-soft">
+            Paste a customer message. The copilot will triage it, search the help articles and draft a reply for you to
+            check.
+          </p>
+        </div>
+      )}
 
       <div className="grid gap-2">
         <Label htmlFor="ticket-subject">Subject</Label>
@@ -67,10 +70,10 @@ export function NewTicketForm({ onCancel }) {
           value={body}
           maxLength={MAX_BODY}
           onChange={(e) => setBody(e.target.value)}
-          rows={7}
+          rows={bare ? 10 : 7}
           aria-invalid={Boolean(error) && !body.trim()}
           aria-describedby={error ? 'ticket-error' : undefined}
-          className="min-h-40 bg-sheet font-serif text-lg md:text-lg"
+          className={bare ? 'min-h-72 bg-sheet font-serif text-lg md:text-lg' : 'min-h-40 bg-sheet font-serif text-lg md:text-lg'}
         />
       </div>
 

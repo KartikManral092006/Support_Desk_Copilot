@@ -48,7 +48,7 @@ export function CitationList({ citedIds, passages, activeChunk, onActivate }) {
             onBlur={() => onActivate(null)}
             className={cn(
               'grid h-6 min-w-6 place-items-center rounded-sm border px-1.5 text-xs font-bold tabular-nums',
-              activeChunk === id ? 'border-fern bg-fern text-white' : 'border-fern/40 bg-fern-wash text-fern-deep',
+              activeChunk === id ? 'border-fern bg-fern text-on-fern' : 'border-fern/40 bg-fern-wash text-fern-deep',
             )}
             aria-label={`Source ${number}`}
           >

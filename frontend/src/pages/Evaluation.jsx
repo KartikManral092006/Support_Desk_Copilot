@@ -1,4 +1,6 @@
+import { motion } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
+import { PageBody, PageHeader } from '@/components/PageHeader'
 import { useSearchParams } from 'react-router'
 import { ConfusionHeatmap } from '@/components/eval/ConfusionHeatmap'
 import { MetricPanel } from '@/components/eval/MetricPanel'
@@ -7,6 +9,7 @@ import { ResultsTable } from '@/components/eval/ResultsTable'
 import { TicketTable } from '@/components/eval/TicketTable'
 import { api } from '@/lib/api'
 import { SECTIONS, SYSTEM_NAME, SYSTEM_ORDER, counts, defaultSelection, runLabel, runTime, shortModel } from '@/lib/evaluation'
+import { EASE, SPRING } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 
 const SPLITS = [
@@ -18,11 +21,11 @@ export function EvaluationRoute() {
   const [params, setParams] = useSearchParams()
   const split = params.get('split') === 'test' ? 'test' : 'dev'
   return (
-    <div className="mx-auto w-full max-w-[90rem] px-5 py-8 md:px-8 md:py-10">
-      <h1 className="text-3xl font-semibold tracking-tight">Evaluation</h1>
-      <p className="mt-2 max-w-[68ch] text-ink-soft">
-        How each system did on the labelled tickets, read from the saved runs in backend/eval/results.
-      </p>
+    <PageBody>
+      <PageHeader
+        title="Evaluation"
+        description="How each system did on the labelled tickets, read from the saved runs in backend/eval/results."
+      />
       <nav aria-label="Ticket split" className="mt-6 flex gap-1 border-b">
         {SPLITS.map((s) => (
           <button
@@ -31,16 +34,86 @@ export function EvaluationRoute() {
             aria-current={s.key === split ? 'page' : undefined}
             onClick={() => setParams(s.key === 'dev' ? {} : { split: s.key }, { replace: true })}
             className={cn(
-              '-mb-px border-b-2 px-3 py-2.5 text-sm',
-              s.key === split ? 'border-fern font-semibold text-ink' : 'border-transparent text-ink-soft hover:text-ink',
+              'relative px-3 py-2.5 text-sm transition-colors',
+              s.key === split ? 'font-semibold text-ink' : 'text-ink-soft hover:text-ink',
             )}
           >
+            {s.key === split && (
+              <motion.span layoutId="split-tab" transition={SPRING} className="absolute inset-x-1 -bottom-px h-0.5 rounded-full bg-fern" />
+            )}
             {s.label}
           </button>
         ))}
       </nav>
       <Evaluation key={split} split={split} />
-    </div>
+    </PageBody>
+  )
+}
+
+const REVEAL = {
+  initial: { opacity: 0, y: 24 },
+  whileInView: { opacity: 1, y: 0 },
+  viewport: { once: true, margin: '0px 0px -10% 0px' },
+  transition: { duration: 0.6, ease: EASE },
+}
+
+const JUMPS = [
+  { id: 'runs', label: 'Runs' },
+  { id: 'escalation', label: 'Escalation' },
+  { id: 'triage', label: 'Triage' },
+  { id: 'grounding', label: 'Grounding' },
+  { id: 'cost', label: 'Cost' },
+  { id: 'tickets', label: 'Ticket by ticket' },
+  { id: 'numbers', label: 'All numbers' },
+]
+
+function SectionNav() {
+  const [current, setCurrent] = useState(JUMPS[0].id)
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const seen = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)
+        if (seen[0]) setCurrent(seen[0].target.id.replace('sec-', ''))
+      },
+      { rootMargin: '-120px 0px -65% 0px' },
+    )
+    JUMPS.forEach((j) => {
+      const el = document.getElementById(`sec-${j.id}`)
+      if (el) observer.observe(el)
+    })
+    return () => observer.disconnect()
+  }, [])
+
+  return (
+    <nav
+      aria-label="Sections"
+      className="sticky top-14 z-20 -mx-4 border-b bg-sheet/70 px-4 backdrop-blur-xl backdrop-saturate-150 md:-mx-8 md:px-8"
+    >
+      <ol className="flex gap-1 overflow-x-auto py-2">
+        {JUMPS.map((j) => (
+          <li key={j.id}>
+            <a
+              href={`#sec-${j.id}`}
+              aria-current={current === j.id ? 'location' : undefined}
+              className={cn(
+                'relative block rounded-lg px-3 py-1.5 text-sm whitespace-nowrap transition-colors',
+                current === j.id ? 'font-semibold text-ink' : 'text-ink-soft hover:text-ink',
+              )}
+            >
+              {current === j.id && (
+                <motion.span
+                  layoutId="section-pill"
+                  transition={SPRING}
+                  className="absolute inset-0 rounded-lg bg-sheet shadow-[0_0_0_1px_var(--rule),var(--shadow-tile)]"
+                />
+              )}
+              <span className="relative">{j.label}</span>
+            </a>
+          </li>
+        ))}
+      </ol>
+    </nav>
   )
 }
 
@@ -96,15 +169,22 @@ function Evaluation({ split }) {
   const loadingRows = columns.some((c) => !(c.folder in rowsByFolder))
 
   return (
-    <div className="mt-8 grid grid-cols-1 gap-14">
-      <section aria-labelledby="runs-heading">
+    <>
+    <SectionNav />
+    <div className="mt-6 grid grid-cols-1 gap-6">
+      <motion.section id="sec-runs" aria-labelledby="runs-heading" className="tile scroll-mt-32 p-5 md:p-7" {...REVEAL}>
         <h2 id="runs-heading" className="text-xl font-semibold">Runs compared</h2>
         <Caution split={split} n={n} />
         <RunPicker runs={runs} selection={selection} onChange={setSelection} columns={columns} />
-      </section>
+      </motion.section>
 
       {SECTIONS.map((section) => (
-        <section key={section.id} aria-labelledby={`${section.id}-heading`}>
+        <motion.section
+          key={section.id}
+          id={`sec-${section.id}`}
+          aria-labelledby={`${section.id}-heading`}
+          className="tile scroll-mt-32 p-5 md:p-7" {...REVEAL}
+        >
           <h2 id={`${section.id}-heading`} className="text-xl font-semibold">{section.title}</h2>
           <p className="mt-1 max-w-[68ch] text-ink-soft">{section.intro}</p>
 
@@ -138,10 +218,10 @@ function Evaluation({ split }) {
               </div>
             </div>
           )}
-        </section>
+        </motion.section>
       ))}
 
-      <section aria-labelledby="tickets-heading">
+      <motion.section id="sec-tickets" aria-labelledby="tickets-heading" className="tile scroll-mt-32 p-5 md:p-7" {...REVEAL}>
         <h2 id="tickets-heading" className="text-xl font-semibold">Ticket by ticket</h2>
         <p className="mt-1 mb-5 max-w-[68ch] text-ink-soft">
           Every ticket and what each run did with it. Use this to find the cause of each routing mistake.
@@ -149,14 +229,15 @@ function Evaluation({ split }) {
         <div className={cn(loadingRows && 'opacity-60')}>
           <TicketTable columns={columns} rowsByFolder={rowsByFolder} />
         </div>
-      </section>
+      </motion.section>
 
-      <section aria-labelledby="numbers-heading">
+      <motion.section id="sec-numbers" aria-labelledby="numbers-heading" className="tile scroll-mt-32 p-5 md:p-7" {...REVEAL}>
         <h2 id="numbers-heading" className="text-xl font-semibold">All numbers</h2>
         <p className="mt-1 mb-5 max-w-[68ch] text-ink-soft">The same results as a table, with the raw escalation counts.</p>
         <ResultsTable columns={columns} n={n} />
-      </section>
+      </motion.section>
     </div>
+    </>
   )
 }
 

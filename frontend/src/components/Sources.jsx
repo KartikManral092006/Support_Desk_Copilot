@@ -35,7 +35,7 @@ export function Sources({ passages, citedIds, activeChunk, searched, pending }) 
                   <span
                     className={cn(
                       'grid h-6 min-w-6 shrink-0 place-items-center rounded-sm px-1.5 text-xs font-bold tabular-nums',
-                      isCited ? 'bg-fern text-white' : 'border border-rule-strong text-ink-soft',
+                      isCited ? 'bg-fern text-on-fern' : 'border border-rule-strong text-ink-soft',
                     )}
                   >
                     {i + 1}

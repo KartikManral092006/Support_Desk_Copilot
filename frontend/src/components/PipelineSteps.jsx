@@ -1,5 +1,7 @@
 import { motion, useReducedMotion } from 'motion/react'
+import { useState } from 'react'
 import { cleanCitedIds } from '@/lib/citations'
+import { EASE } from '@/lib/motion'
 import { ACTIVE, STEPS, capitalize, seconds } from '@/lib/labels'
 import { cn } from '@/lib/utils'
 
@@ -54,11 +56,20 @@ function describe(step, run) {
   }
 }
 
-function Marker({ state, number }) {
+function Marker({ state, number, delay }) {
   const reduce = useReducedMotion()
   const base = 'grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold tabular-nums'
-  if (state === 'done') return <span className={cn(base, 'bg-fern text-white')}>{number}</span>
-  if (state === 'failed') return <span className={cn(base, 'bg-oxblood text-white')}>{number}</span>
+  if (state === 'done' || state === 'failed')
+    return (
+      <motion.span
+        className={cn(base, state === 'done' ? 'bg-fern text-on-fern' : 'bg-oxblood text-on-fern')}
+        initial={reduce ? false : { scale: 0.4, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ type: 'spring', stiffness: 520, damping: 18, delay }}
+      >
+        {number}
+      </motion.span>
+    )
   if (state === 'running')
     return (
       <motion.span
@@ -73,70 +84,108 @@ function Marker({ state, number }) {
 }
 
 export function PipelineSteps({ run, liveSeqs }) {
+  const [shown, setShown] = useState(null)
   const byAgent = Object.fromEntries(run.steps.map((s) => [s.agent, s]))
   const active = ACTIVE.has(run.final_status)
   const nextIndex = STEPS.findIndex((s) => !byAgent[s.agent])
-  const total = run.steps.reduce((sum, s) => sum + s.latency_ms, 0)
+  const shownStep = shown && byAgent[shown]
 
   return (
-    <section aria-labelledby="steps-heading">
-      <div className="flex items-baseline justify-between gap-4">
-        <h2 id="steps-heading" className="text-lg font-semibold">
+    <section aria-labelledby="steps-heading" className="tile overflow-hidden">
+      <div className="flex items-baseline justify-between gap-4 border-b px-5 py-3">
+        <h2 id="steps-heading" className="font-semibold">
           What the copilot did
         </h2>
-        {total > 0 && <span className="text-sm text-ink-soft tabular-nums">{seconds(total)} in total</span>}
+        <span className="text-sm text-ink-soft">
+          {active ? 'Live: steps appear as they finish' : run.escalation_reason ? 'Stopped early and escalated' : 'All steps ran'}
+        </span>
       </div>
 
-      <ol className="mt-4 grid gap-0" aria-live="polite">
+      <ol className="grid gap-px bg-rule sm:grid-cols-2 xl:grid-cols-4" aria-live="polite">
         {STEPS.map((def, index) => {
           const step = byAgent[def.agent]
           let state = 'skipped'
           if (step) state = step.valid ? 'done' : 'failed'
           else if (active && index === nextIndex) state = run.final_status === 'running' ? 'running' : 'waiting'
           else if (active) state = 'waiting'
-          const last = index === STEPS.length - 1
-          const Item = step && liveSeqs.has(step.seq) ? motion.li : 'li'
-          const motionProps =
-            Item === 'li'
-              ? {}
-              : { initial: { opacity: 0, y: 6 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.3 } }
+          const live = step && liveSeqs.has(step.seq)
+          const delay = live ? 0 : 0.15 + index * 0.22
 
           return (
-            <Item key={def.agent} className="relative grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-3" {...motionProps}>
-              <div className="flex flex-col items-center">
-                <Marker state={state} number={index + 1} />
-                {!last && <span aria-hidden="true" className="my-1 w-px flex-1 bg-rule" />}
-              </div>
-              <div className={cn('min-w-0', !last && 'pb-5')}>
-                <div className="flex min-h-7 items-baseline justify-between gap-3 pt-0.5">
-                  <h3 className={cn('font-semibold', state === 'skipped' || state === 'waiting' ? 'text-ink-soft' : 'text-ink')}>
-                    {def.name}
-                  </h3>
-                  <span className="shrink-0 text-sm text-ink-soft tabular-nums">
-                    {step ? seconds(step.latency_ms) : state === 'running' ? 'Working…' : state === 'skipped' ? 'Skipped' : ''}
-                  </span>
-                </div>
-                {step && (
-                  <>
-                    <p className="mt-1 text-sm text-ink-soft">{describe(step, run)}</p>
-                    {step.valid && step.valid_first_try === false && (
-                      <p className="mt-1 text-sm text-ochre-ink">The first answer was unreadable; the retry worked.</p>
-                    )}
-                    <details className="step-detail mt-2 text-sm">
-                      <summary className="inline-flex text-fern-deep underline-offset-4 hover:underline">
-                        Show model output
-                      </summary>
-                      <pre className="mt-2 max-h-72 overflow-auto rounded-md border bg-sheet p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap text-ink">
-                        {JSON.stringify(step.output ?? step.attempts, null, 2)}
-                      </pre>
-                    </details>
-                  </>
+            <motion.li
+              key={def.agent}
+              className="relative min-w-0 bg-sheet px-5 pt-5 pb-4"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45, ease: EASE, delay: live ? 0 : index * 0.08 }}
+            >
+              <span
+                aria-hidden="true"
+                className={cn('absolute inset-x-0 top-0 h-[3px] overflow-hidden', state !== 'skipped' && 'bg-rule/70')}
+              >
+                {(state === 'done' || state === 'failed') && (
+                  <motion.span
+                    className={cn('absolute inset-0 origin-left', state === 'done' ? 'bg-fern' : 'bg-oxblood')}
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: 1 }}
+                    transition={{ duration: 0.6, ease: EASE, delay }}
+                  />
                 )}
+                {state === 'running' && (
+                  <span className="sweep absolute inset-0 bg-[linear-gradient(90deg,transparent,var(--fern-bright),transparent)]" />
+                )}
+              </span>
+              <div className="flex items-center gap-3">
+                <Marker state={state} number={index + 1} delay={delay + 0.3} />
+                <h3 className={cn('font-semibold', state === 'skipped' || state === 'waiting' ? 'text-ink-soft' : 'text-ink')}>
+                  {def.name}
+                </h3>
+                <span className="ml-auto shrink-0 text-sm text-ink-soft tabular-nums">
+                  {step ? seconds(step.latency_ms) : state === 'running' ? 'Working…' : state === 'skipped' ? 'Skipped' : 'Waiting'}
+                </span>
               </div>
-            </Item>
+              {state === 'skipped' && (
+                <p className="mt-3 text-sm text-ink-soft">
+                  {run.escalation_reason ? 'Not needed: the ticket was escalated before this step.' : 'This step is switched off.'}
+                </p>
+              )}
+              {step && (
+                <>
+                  <p className="mt-3 text-sm text-ink-soft">{describe(step, run)}</p>
+                  {step.valid && step.valid_first_try === false && (
+                    <p className="mt-1 text-sm text-ochre-ink">The first answer was unreadable; the retry worked.</p>
+                  )}
+                  <button
+                    type="button"
+                    aria-expanded={shown === def.agent}
+                    aria-controls="step-output"
+                    onClick={() => setShown(shown === def.agent ? null : def.agent)}
+                    className="mt-3 text-sm text-fern-deep underline-offset-4 hover:underline"
+                  >
+                    {shown === def.agent ? 'Hide model output' : 'Show model output'}
+                  </button>
+                </>
+              )}
+            </motion.li>
           )
         })}
       </ol>
+
+      {shownStep && (
+        <motion.div
+          id="step-output"
+          key={shown}
+          initial={{ opacity: 0, height: 0 }}
+          animate={{ opacity: 1, height: 'auto' }}
+          transition={{ duration: 0.3, ease: EASE }}
+          className="overflow-hidden border-t bg-canvas/60 px-5 py-4"
+        >
+          <p className="text-sm font-semibold">{STEPS.find((d) => d.agent === shown)?.name}: model output</p>
+          <pre className="mt-2 max-h-80 overflow-auto rounded-md border bg-sheet p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap text-ink">
+            {JSON.stringify(shownStep.output ?? shownStep.attempts, null, 2)}
+          </pre>
+        </motion.div>
+      )}
     </section>
   )
 }

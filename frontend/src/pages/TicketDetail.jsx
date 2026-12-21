@@ -1,22 +1,26 @@
 import { useCallback, useEffect, useState } from 'react'
+import { motion } from 'motion/react'
 import { Link, useParams } from 'react-router'
+import { PageBody } from '@/components/PageHeader'
 import { DecisionPanel } from '@/components/DecisionPanel'
 import { DraftProof } from '@/components/DraftProof'
 import { PipelineSteps } from '@/components/PipelineSteps'
 import { Sources } from '@/components/Sources'
-import { StatusDot, StatusMark } from '@/components/StatusMark'
+import { StatusDot, StatusPill } from '@/components/StatusMark'
 import { api, followRun } from '@/lib/api'
 import { cleanCitedIds } from '@/lib/citations'
 import { shortModel } from '@/lib/evaluation'
-import { ACTIVE, ESCALATION_REASON, capitalize, fullTime } from '@/lib/labels'
+import { ACTIVE, ESCALATION_REASON, capitalize, fullTime, seconds } from '@/lib/labels'
+import { EASE, group, rise } from '@/lib/motion'
+import { useTickets } from '@/lib/tickets-context'
 import { cn } from '@/lib/utils'
 
 function Fact({ label, children }) {
   return (
-    <div>
+    <motion.div variants={rise} className="min-w-0 bg-sheet px-4 py-3">
       <dt className="text-xs text-ink-soft">{label}</dt>
-      <dd className="mt-0.5">{children}</dd>
-    </div>
+      <dd className="mt-0.5 truncate">{children}</dd>
+    </motion.div>
   )
 }
 
@@ -76,12 +80,15 @@ function TicketDetail({ id }) {
     load()
   }, [load])
 
+  const { reload: reloadQueue } = useTickets()
+
   const afterDecision = useCallback(
     (message) => {
       setAnnouncement(message)
+      reloadQueue()
       return load()
     },
-    [load],
+    [load, reloadQueue],
   )
 
   const runId = ticket?.run?.id
@@ -100,13 +107,14 @@ function TicketDetail({ id }) {
       onFinish: () => {
         setRevealDraft(true)
         load()
+        reloadQueue()
       },
       onLost: () => setLost(true),
     })
-  }, [runId, runActive, load])
+  }, [runId, runActive, load, reloadQueue])
 
   useEffect(() => {
-    document.title = ticket ? `${ticket.subject || 'No subject'} | Support desk` : 'Support desk'
+    document.title = ticket ? `${ticket.subject || 'No subject'} | Fernleaf support desk` : 'Fernleaf support desk'
   }, [ticket])
 
   if (loadError) {
@@ -132,29 +140,54 @@ function TicketDetail({ id }) {
   const draft = run?.draft
   const citedIds = cleanCitedIds(draft?.cited_chunk_ids ?? stepOutput(run ?? { steps: [] }, 'drafter')?.cited_chunk_ids ?? [])
 
+  const total = run ? run.steps.reduce((sum, s) => sum + s.latency_ms, 0) : 0
+
   return (
     <Page>
-      <header>
-        <h1 className="max-w-[40ch] text-3xl font-semibold tracking-tight text-balance">{ticket.subject || 'No subject'}</h1>
-        <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-3 text-[0.9375rem]">
-          <Fact label="Status">
-            <StatusMark status={ticket.status} className="text-[0.9375rem]" />
-          </Fact>
-          <Fact label="Category">{run?.category ? capitalize(run.category) : 'Not triaged yet'}</Fact>
-          {run?.urgency && (
-            <Fact label="Urgency">
-              <span className={run.urgency === 'high' ? 'font-semibold text-oxblood' : undefined}>
-                {capitalize(run.urgency)}
-              </span>
-            </Fact>
+      <motion.header
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.45, ease: EASE }}
+        className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3"
+      >
+        <div className="min-w-0">
+          <p className="text-xs font-semibold text-ink-soft tabular-nums">{ticket.id}</p>
+          <h1 className="mt-1 max-w-[48ch] text-2xl font-semibold tracking-tight text-balance">
+            {ticket.subject || 'No subject'}
+          </h1>
+        </div>
+        <motion.span
+          key={ticket.status}
+          initial={{ scale: 0.8, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ type: 'spring', stiffness: 480, damping: 22 }}
+        >
+          <StatusPill status={ticket.status} className="h-7 px-3 text-sm" />
+        </motion.span>
+      </motion.header>
+
+      <motion.dl
+        variants={group(0.05, 0.1)}
+        initial="hidden"
+        animate="show"
+        className="tile mt-5 grid grid-cols-2 gap-px overflow-hidden bg-rule text-[0.9375rem] sm:grid-cols-3 lg:grid-cols-5"
+      >
+        <Fact label="Category">{run?.category ? capitalize(run.category) : 'Not triaged yet'}</Fact>
+        <Fact label="Urgency">
+          {run?.urgency ? (
+            <span className={run.urgency === 'high' ? 'font-semibold text-oxblood' : undefined}>
+              {capitalize(run.urgency)}
+            </span>
+          ) : (
+            'Not set'
           )}
-          {run?.model && <Fact label="Model">{shortModel(run.model)}</Fact>}
-          <Fact label="Received">
-            <time dateTime={ticket.created_at}>{fullTime(ticket.created_at)}</time>
-          </Fact>
-          <Fact label="Ticket">{ticket.id}</Fact>
-        </dl>
-      </header>
+        </Fact>
+        <Fact label="Received">
+          <time dateTime={ticket.created_at}>{fullTime(ticket.created_at)}</time>
+        </Fact>
+        <Fact label="Model">{run?.model ? shortModel(run.model) : 'None'}</Fact>
+        <Fact label="Copilot time">{total ? seconds(total) : runActive ? 'Working…' : 'None'}</Fact>
+      </motion.dl>
 
       {lost && (
         <div className="mt-6">
@@ -164,34 +197,44 @@ function TicketDetail({ id }) {
         </div>
       )}
 
-      <div className="mt-10 grid items-start gap-x-10 gap-y-12 lg:grid-cols-[19rem_minmax(0,1fr)] xl:grid-cols-[20rem_minmax(0,1fr)_21rem]">
-        <div className="grid gap-12 lg:row-span-2">
-          <section aria-labelledby="customer-heading">
-            <h2 id="customer-heading" className="text-lg font-semibold">
+      {run && (
+        <div className="mt-5">
+          <PipelineSteps run={run} liveSeqs={liveSeqs} />
+        </div>
+      )}
+
+      <motion.div
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.55, ease: EASE, delay: 0.35 }}
+        className="mt-8 grid items-start gap-x-8 gap-y-10 xl:grid-cols-[minmax(0,1fr)_24rem]"
+      >
+        <div className="grid min-w-0 gap-8">
+          <section aria-labelledby="customer-heading" className="tile px-5 py-4 md:px-6">
+            <h2 id="customer-heading" className="text-sm font-semibold text-ink-soft">
               Customer message
             </h2>
-            <p className="prose-customer mt-3">{ticket.body}</p>
+            <p className="prose-customer mt-2">{ticket.body}</p>
           </section>
-          {run && <PipelineSteps run={run} liveSeqs={liveSeqs} />}
+
+          <section aria-labelledby="reply-heading" className="min-w-0">
+            {run ? (
+              <ReplyColumn
+                run={run}
+                passages={passages}
+                citedIds={citedIds}
+                reveal={revealDraft}
+                activeChunk={activeChunk}
+                onActivate={setActiveChunk}
+                onDecided={afterDecision}
+              />
+            ) : (
+              <Notice tone="quiet" title="This ticket has no run." />
+            )}
+          </section>
         </div>
 
-        <section aria-labelledby="reply-heading" className="min-w-0">
-          {run ? (
-            <ReplyColumn
-              run={run}
-              passages={passages}
-              citedIds={citedIds}
-              reveal={revealDraft}
-              activeChunk={activeChunk}
-              onActivate={setActiveChunk}
-              onDecided={afterDecision}
-            />
-          ) : (
-            <Notice tone="quiet" title="This ticket has no run." />
-          )}
-        </section>
-
-        <div className="min-w-0 lg:col-start-2 xl:col-start-3 xl:row-start-1">
+        <div className="min-w-0 xl:sticky xl:top-20">
           <Sources
             passages={passages}
             citedIds={draft ? citedIds : []}
@@ -200,7 +243,7 @@ function TicketDetail({ id }) {
             pending={runActive}
           />
         </div>
-      </div>
+      </motion.div>
       <p role="status" className="sr-only">
         {announcement}
       </p>
@@ -210,12 +253,12 @@ function TicketDetail({ id }) {
 
 function Page({ children }) {
   return (
-    <div className="mx-auto w-full max-w-[90rem] px-5 py-8 md:px-8 md:py-10">
-      <Link to="/" className="text-sm text-fern-deep underline-offset-4 hover:underline">
-        Back to inbox
+    <PageBody>
+      <Link to="/tickets" className="mb-4 inline-block text-sm text-fern-deep underline-offset-4 hover:underline sm:hidden">
+        All tickets
       </Link>
-      <div className="mt-4">{children}</div>
-    </div>
+      {children}
+    </PageBody>
   )
 }
 

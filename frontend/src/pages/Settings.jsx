@@ -1,9 +1,12 @@
+import { motion } from 'motion/react'
 import { useCallback, useEffect, useState } from 'react'
+import { PageBody, PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { api } from '@/lib/api'
 import { useHealth } from '@/lib/health-context'
 import { capitalize } from '@/lib/labels'
+import { EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 
 const OTHER = 'other'
@@ -94,7 +97,13 @@ export function Settings() {
 
   return (
     <Page>
-      <section aria-labelledby="model-heading">
+      <motion.section
+        aria-labelledby="model-heading"
+        className="tile p-5 md:p-7"
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5, ease: EASE }}
+      >
         <h2 id="model-heading" className="text-xl font-semibold">
           Chat model
         </h2>
@@ -232,9 +241,15 @@ export function Settings() {
             Evaluation runs ignore this page. Pass --model to run_eval, so every saved result names the model it used.
           </li>
         </ul>
-      </section>
+      </motion.section>
 
-      <section aria-labelledby="pipeline-heading" className="mt-14">
+      <motion.section
+        aria-labelledby="pipeline-heading"
+        className="tile p-5 md:p-7"
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5, ease: EASE, delay: 0.12 }}
+      >
         <h2 id="pipeline-heading" className="text-xl font-semibold">
           Pipeline settings
         </h2>
@@ -256,17 +271,16 @@ export function Settings() {
           <dt className="text-ink-soft">Categories</dt>
           <dd>{config.categories.map(capitalize).join(', ')}</dd>
         </dl>
-      </section>
+      </motion.section>
     </Page>
   )
 }
 
 function Page({ children }) {
   return (
-    <div className="mx-auto w-full max-w-[90rem] px-5 py-8 md:px-8 md:py-10">
-      <h1 className="text-3xl font-semibold tracking-tight">Settings</h1>
-      <p className="mt-2 max-w-[68ch] text-ink-soft">Choose the model the copilot uses for new tickets.</p>
-      <div className="mt-8 max-w-3xl">{children}</div>
-    </div>
+    <PageBody>
+      <PageHeader title="Settings" description="Choose the model the copilot uses for new tickets." />
+      <div className="mt-6 grid max-w-3xl gap-6">{children}</div>
+    </PageBody>
   )
 }

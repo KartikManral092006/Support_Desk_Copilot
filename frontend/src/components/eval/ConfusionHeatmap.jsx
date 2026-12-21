@@ -4,9 +4,9 @@ import { cn } from '@/lib/utils'
 const STEPS = [
   'bg-heat-1 text-ink',
   'bg-heat-2 text-ink',
-  'bg-heat-3 text-white',
-  'bg-heat-4 text-white',
-  'bg-heat-5 text-white',
+  'bg-heat-3 text-on-heat',
+  'bg-heat-4 text-on-heat',
+  'bg-heat-5 text-on-heat',
 ]
 
 function step(count, max) {

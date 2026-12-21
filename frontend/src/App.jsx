@@ -1,75 +1,62 @@
-import { MotionConfig } from 'motion/react'
-import { Link, NavLink, Route, Routes, useLocation } from 'react-router'
+import { AnimatePresence, MotionConfig, motion } from 'motion/react'
+import { Link, Route, Routes, useLocation } from 'react-router'
+import { AppShell } from '@/components/AppShell'
 import { HealthProvider } from '@/components/HealthProvider'
-import { HealthStatus } from '@/components/HealthStatus'
+import { EASE } from '@/lib/motion'
+import { PageBody } from '@/components/PageHeader'
+import { TicketsProvider } from '@/components/TicketsProvider'
 import { EvaluationRoute } from '@/pages/Evaluation'
-import { Inbox } from '@/pages/Inbox'
+import { Overview } from '@/pages/Overview'
 import { Settings } from '@/pages/Settings'
 import { TicketRoute } from '@/pages/TicketDetail'
+import { Tickets } from '@/pages/Tickets'
 
 function NotFound() {
   return (
-    <div className="mx-auto w-full max-w-6xl px-5 py-10 md:px-8">
-      <h1 className="text-3xl font-semibold tracking-tight">This page does not exist.</h1>
+    <PageBody>
+      <h1 className="text-2xl font-semibold tracking-tight">This page does not exist.</h1>
       <Link to="/" className="mt-4 inline-block text-fern-deep underline underline-offset-4">
-        Go to the inbox
+        Go to the overview
       </Link>
-    </div>
+    </PageBody>
+  )
+}
+
+function AnimatedRoutes() {
+  const location = useLocation()
+  return (
+    <AnimatePresence mode="wait" initial={false} onExitComplete={() => window.scrollTo(0, 0)}>
+      <motion.div
+        key={location.pathname}
+        initial={{ opacity: 0, y: 12, filter: 'blur(6px)' }}
+        animate={{ opacity: 1, y: 0, filter: 'blur(0px)', transitionEnd: { filter: 'none' } }}
+        exit={{ opacity: 0, y: -8, filter: 'blur(4px)' }}
+        transition={{ duration: 0.3, ease: EASE }}
+        className="flex min-w-0 flex-1 flex-col"
+      >
+        <Routes location={location}>
+          <Route path="/" element={<Overview />} />
+          <Route path="/tickets" element={<Tickets />} />
+          <Route path="/tickets/:id" element={<TicketRoute />} />
+          <Route path="/evaluation" element={<EvaluationRoute />} />
+          <Route path="/settings" element={<Settings />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </motion.div>
+    </AnimatePresence>
   )
 }
 
 export default function App() {
-  const { pathname } = useLocation()
   return (
     <HealthProvider>
-      <MotionConfig reducedMotion="user">
-        <a
-          href="#main"
-          className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-10 focus:rounded-md focus:bg-sheet focus:px-3 focus:py-2"
-        >
-          Skip to content
-        </a>
-        <header className="border-b bg-sheet">
-          <div className="mx-auto flex w-full max-w-[90rem] flex-wrap items-center justify-between gap-x-8 gap-y-2 px-5 py-3 md:px-8">
-            <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2">
-              <Link to="/" className="flex items-baseline gap-2.5">
-                <span className="font-serif text-xl font-semibold tracking-tight text-fern-deep">Fernleaf</span>
-                <span className="text-ink-soft">Support desk</span>
-              </Link>
-              <nav aria-label="Main" className="flex gap-5 text-sm">
-                {[
-                  ['/', 'Inbox'],
-                  ['/evaluation', 'Evaluation'],
-                  ['/settings', 'Settings'],
-                ].map(([to, label]) => (
-                  <NavLink
-                    key={to}
-                    to={to}
-                    end={to === '/'}
-                    className={({ isActive }) =>
-                      isActive || (to === '/' && pathname.startsWith('/tickets/'))
-                        ? 'font-semibold text-ink underline decoration-fern decoration-2 underline-offset-[6px]'
-                        : 'text-ink-soft hover:text-ink'
-                    }
-                  >
-                    {label}
-                  </NavLink>
-                ))}
-              </nav>
-            </div>
-            <HealthStatus />
-          </div>
-        </header>
-        <main id="main">
-          <Routes>
-            <Route path="/" element={<Inbox />} />
-            <Route path="/tickets/:id" element={<TicketRoute />} />
-            <Route path="/evaluation" element={<EvaluationRoute />} />
-            <Route path="/settings" element={<Settings />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </main>
-      </MotionConfig>
+      <TicketsProvider>
+        <MotionConfig reducedMotion="user">
+          <AppShell>
+            <AnimatedRoutes />
+          </AppShell>
+        </MotionConfig>
+      </TicketsProvider>
     </HealthProvider>
   )
 }

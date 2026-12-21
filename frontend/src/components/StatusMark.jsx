@@ -33,3 +33,27 @@ export function StatusMark({ status, className }) {
     </span>
   )
 }
+
+const PILL = {
+  quiet: 'border-rule-strong bg-sheet text-ink-soft',
+  live: 'border-fern/25 bg-fern-wash text-fern-deep',
+  review: 'border-ochre/30 bg-ochre-wash text-ochre-ink',
+  alert: 'border-oxblood/25 bg-oxblood-wash text-oxblood',
+  done: 'border-rule bg-sheet text-fern-deep',
+}
+
+export function StatusPill({ status, className }) {
+  const info = STATUS[status] ?? { label: status, tone: 'quiet' }
+  return (
+    <span
+      className={cn(
+        'inline-flex h-6 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold whitespace-nowrap',
+        PILL[info.tone],
+        className,
+      )}
+    >
+      <StatusDot tone={info.tone} className="size-2" />
+      {info.label}
+    </span>
+  )
+}

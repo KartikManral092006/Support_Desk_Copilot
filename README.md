@@ -14,7 +14,7 @@ Full plan, hypotheses and evaluation design: [PROJECT_PLAN.md](PROJECT_PLAN.md).
 | 3 - Multi-agent pipeline | done: triage, retriever, drafter, advisory reviewer; steps logged to SQLite; pauses for a human decision |
 | 4 - Evaluation and failure analysis | in progress: baseline, pipeline and no-reviewer ablation run once each on test; variance check done (three dev runs identical); groundedness sheet and failure worksheet ready but not yet filled in; scoring script ready |
 | 5 - Backend API | done: tickets, live step events (SSE), human decisions, config, eval summary |
-| 6 - Frontend | done: inbox, ticket review, evaluation dashboard, settings (optional landing page not built) |
+| 6 - Frontend | done: overview dashboard, ticket list and board with a preview pane, ticket review, evaluation dashboard, settings (optional landing page not built) |
 | 7 - Model comparison and delivery | not started: paid-model runs are optional and not done (no API key); results write-up, demo video and report to do |
 
 Design changes made on the dev set, with evidence: [docs/dev_log.md](docs/dev_log.md).
@@ -25,7 +25,7 @@ Note from the dev set: top-1 retrieval scores for unanswerable tickets (0.66-0.7
 
 ```mermaid
 flowchart TD
-    UI["React app<br/>inbox, ticket review, evaluation, settings"]
+    UI["React app<br/>overview, tickets, ticket review,<br/>evaluation, settings"]
     subgraph backend ["Backend"]
         API["FastAPI<br/>tickets, live steps, decisions, results"]
         P["LangGraph pipeline<br/>triage, retriever, drafter, reviewer"]
@@ -201,7 +201,13 @@ npm install
 npm run dev      # http://localhost:5173, proxies /api to localhost:8000
 ```
 
-The inbox lists tickets by status and has a form for pasting a new customer message. A ticket's page shows the customer message, each agent step as it finishes, the draft with the reviewer's flagged claims marked in the text, the passages the search returned (cited ones highlighted), and buttons to approve, edit or escalate. Escalated tickets get a box for writing the reply yourself.
+The Overview page shows what needs a person (drafts to review, escalated tickets), the queue by state, category and urgency, why tickets were escalated, and the latest test results. Each count links to the matching tickets.
+
+The Tickets page has a list view (sortable, filterable by state, category, urgency and text) and a board view with one column per state. Clicking a ticket opens a preview beside the list; `J` and `K` move through tickets, `O` opens the full page and `Esc` closes the preview. **New ticket** in the side menu opens a form for pasting a customer message, and `Ctrl K` (`⌘K` on a Mac) searches tickets and pages from anywhere.
+
+The button next to the search box switches between light and dark themes, and the choice is remembered. Animations are turned down when the operating system asks for reduced motion.
+
+A ticket's page shows the customer message, each agent step as it finishes, the draft with the reviewer's flagged claims marked in the text, the passages the search returned (cited ones highlighted), and buttons to approve, edit or escalate. Escalated tickets get a box for writing the reply yourself.
 
 The Evaluation page reads the saved runs in `backend/eval/results`. By default it compares the latest run of each system on the chosen split; any column can be switched to another run. It shows each ticket's routing outcome, the metrics behind H1 and H3, the triage confusion matrix, a ticket-by-ticket table for failure analysis, and every number as a table.
 
@@ -223,7 +229,7 @@ data/                knowledge base + ticket splits (see data/README.md)
 backend/app/         FastAPI app, schemas, LLM wrapper, agents, graph, baseline, KB ingest
 backend/eval/        metrics and experiment runner; results/ holds saved outputs
 backend/tests/       unit tests (mock the model)
-frontend/            React app: inbox, ticket review, evaluation (Vite, Tailwind, shadcn/ui, Motion)
+frontend/            React app: overview, tickets, ticket review, evaluation, settings (Vite, Tailwind, shadcn/ui, Motion)
 storage/             local Chroma index and SQLite DB (git-ignored)
 ```
 
@@ -231,4 +237,4 @@ storage/             local Chroma index and SQLite DB (git-ignored)
 
 Ollama, LiteLLM, LangGraph, Pydantic, Chroma, FastAPI, Uvicorn, pandas, scikit-learn, pytest.
 
-Frontend: React, Vite, React Router, Tailwind CSS, shadcn/ui (Radix UI), Motion, class-variance-authority, clsx, tailwind-merge. Fonts: Atkinson Hyperlegible Next (Braille Institute) and Literata (TypeTogether), both under the SIL Open Font License, via Fontsource.
+Frontend: React, Vite, React Router, Tailwind CSS, shadcn/ui (Radix UI), Motion, Lucide icons, class-variance-authority, clsx, tailwind-merge. Fonts: Atkinson Hyperlegible Next (Braille Institute) and Literata (TypeTogether), both under the SIL Open Font License, via Fontsource.
