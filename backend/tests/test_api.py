@@ -64,6 +64,23 @@ def test_server_will_not_start_with_an_unsupported_model_in_config(tmp_path, mon
     assert not (tmp_path / "copilot.db").exists()
 
 
+@pytest.mark.parametrize("chat, key, warned", [
+    ("openai/gpt-4o-mini", None, True),
+    ("openai/gpt-4o-mini", "test-key", False),
+    ("ollama_chat/qwen2.5:3b", None, False),
+])
+def test_server_warns_at_startup_when_the_provider_key_is_missing(tmp_path, monkeypatch, caplog, chat, key, warned):
+    monkeypatch.setitem(get_config()["model"], "chat", chat)
+    if key:
+        monkeypatch.setenv("OPENAI_API_KEY", key)
+    else:
+        monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    with make_client(tmp_path, answered()):
+        pass
+    assert ("OPENAI_API_KEY is not set" in caplog.text) == warned
+    assert "test-key" not in caplog.text
+
+
 def test_submit_returns_ids_and_ticket_ends_awaiting_human(client):
     response = client.post("/api/tickets", json=TICKET)
     assert response.status_code == 202

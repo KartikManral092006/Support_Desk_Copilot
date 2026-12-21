@@ -9,7 +9,7 @@ from app import db
 from app.agents.retriever import SearchFn
 from app.api import system, tickets
 from app.config import get_config, repo_path
-from app.llm import CompletionFn, model_problem
+from app.llm import CompletionFn, missing_key, model_problem
 from app.service import execute_run
 
 log = logging.getLogger("copilot")
@@ -46,6 +46,8 @@ def create_app(
         problem = model_problem(chat)
         if problem:
             raise RuntimeError(f"model.chat {chat!r} in config: {problem}")
+        if env_var := missing_key(chat):
+            log.warning("%s is not set in .env, so new tickets on %s will fail; add the key and restart, or switch to a local model in Settings", env_var, chat)
         conn = db.connect(path)
         interrupted = db.mark_interrupted(conn)
         conn.close()

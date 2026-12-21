@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 from typing import Any, Callable, TypeVar
@@ -26,6 +27,11 @@ def model_problem(chat: str) -> str | None:
     if provider != LOCAL_PROVIDER and provider not in PAID_PROVIDERS:
         return f"unsupported provider {provider!r}; use ollama_chat, openai or anthropic"
     return None
+
+
+def missing_key(chat: str) -> str | None:
+    env_var = PAID_PROVIDERS.get(chat.partition("/")[0])
+    return env_var if env_var and not os.getenv(env_var) else None
 
 
 def _json_schema_format(schema: type[BaseModel]) -> dict[str, Any]:

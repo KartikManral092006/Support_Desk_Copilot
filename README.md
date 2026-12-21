@@ -108,7 +108,7 @@ The Settings page switches the chat model for new tickets, from the models pulle
 
 ## Switching models
 
-Edit `model.chat` in `config.yaml`, e.g. `openai/<model>` or `anthropic/<model>`, and put the matching key in `.env`. Keep the embedding model, prompts and temperature fixed across experiments.
+Edit `model.chat` in `config.yaml`, e.g. `openai/<model>` or `anthropic/<model>`, and put the matching key in `.env`; the API logs a warning at startup if it is missing. Keep the embedding model, prompts and temperature fixed across experiments.
 
 Local models must use the `ollama_chat/` prefix, e.g. `ollama_chat/qwen2.5:3b`. LiteLLM also accepts `ollama/`, which goes through Ollama's completion endpoint instead of its chat endpoint; the pipeline has only been tested through the chat endpoint, so `run_eval` and the Settings page refuse `ollama/`, and the API will not start with it in `config.yaml`.
 

@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.llm import call_structured, model_problem
+from app.llm import call_structured, missing_key, model_problem
 from app.schemas import TriageResult
 
 VALID = '{"category": "returns", "urgency": "medium", "summary": "Refund missing", "needs_human": false}'
@@ -102,3 +102,11 @@ def test_supported_model_strings(chat):
 ])
 def test_unsupported_model_strings(chat, expected):
     assert expected in model_problem(chat)
+
+
+def test_missing_key_names_the_env_var_only_for_paid_providers_without_a_key(monkeypatch):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    assert missing_key("openai/gpt-4o-mini") == "OPENAI_API_KEY"
+    assert missing_key("anthropic/claude-haiku-5-5") is None
+    assert missing_key("ollama_chat/qwen2.5:3b") is None

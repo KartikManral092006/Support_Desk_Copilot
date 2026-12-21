@@ -11,7 +11,7 @@ from pydantic import BaseModel
 from app import db
 from app.api.deps import get_conn
 from app.config import get_config, read_config_file, repo_path
-from app.llm import LOCAL_PROVIDER, PAID_PROVIDERS, model_problem
+from app.llm import LOCAL_PROVIDER, PAID_PROVIDERS, missing_key, model_problem
 from eval.metrics import ticket_outcomes
 from eval.run_eval import load_tickets, read_outputs
 
@@ -104,8 +104,8 @@ def check_model(chat: str) -> None:
             raise HTTPException(status_code=503, detail="Ollama is not reachable") from exc
         if name not in available and f"{name}:latest" not in available:
             raise HTTPException(status_code=400, detail=f"{name} is not pulled in Ollama; run: ollama pull {name}")
-    elif not os.getenv(PAID_PROVIDERS[provider]):
-        raise HTTPException(status_code=400, detail=f"{PAID_PROVIDERS[provider]} is not set in .env")
+    elif env_var := missing_key(chat):
+        raise HTTPException(status_code=400, detail=f"{env_var} is not set in .env")
 
 
 @router.put("/config/model")
