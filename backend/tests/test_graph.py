@@ -1,6 +1,3 @@
-import json
-from types import SimpleNamespace
-
 import pytest
 
 from app.agents.reviewer import grounded_flags, quotes_draft
@@ -14,6 +11,7 @@ from app.graph import (
     run_multi_agent,
 )
 from app.schemas import DraftReply, RetrievedPassage, ReviewResult, StepRecord, TriageResult
+from tests.fakes import ScriptedModel
 
 TICKET = {"id": "T900", "subject": "refund?", "body": "where is my refund, what does that mean"}
 TRIAGE_OK = {"summary": "Asks about refund timing", "category": "returns", "urgency": "medium", "needs_human": False}
@@ -41,25 +39,6 @@ def review_result(verdict, claims=("3 days",)):
 def step(valid=True):
     return StepRecord(agent="x", model="m", input_messages=[], output=None, valid_first_try=valid, valid=valid,
                       attempts=[], latency_ms=1, prompt_tokens=1, completion_tokens=1, cost_usd=0.0)
-
-
-class ScriptedModel:
-    def __init__(self, **replies):
-        self.replies = {name: list(items) for name, items in replies.items()}
-        self.calls = []
-
-    def __call__(self, **kwargs):
-        schema = kwargs["response_format"]["json_schema"]["name"]
-        self.calls.append((schema, kwargs["messages"]))
-        item = self.replies[schema].pop(0)
-        content = item if isinstance(item, str) else json.dumps(item)
-        return SimpleNamespace(
-            choices=[SimpleNamespace(message=SimpleNamespace(content=content))],
-            usage=SimpleNamespace(prompt_tokens=10, completion_tokens=5),
-        )
-
-    def agents(self):
-        return [schema for schema, _ in self.calls]
 
 
 def run(model, score=0.7, reviewer_enabled=True):

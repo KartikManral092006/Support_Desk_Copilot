@@ -1,6 +1,6 @@
 import operator
 from functools import partial
-from typing import Annotated, Any, Literal, TypedDict
+from typing import Annotated, Any, Iterator, Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
@@ -121,18 +121,7 @@ def build_graph(
     return graph.compile()
 
 
-def run_multi_agent(
-    ticket: dict[str, Any],
-    *,
-    reviewer_enabled: bool | None = None,
-    completion_fn: CompletionFn | None = None,
-    search_fn: SearchFn | None = None,
-) -> RunOutput:
-    if reviewer_enabled is None:
-        reviewer_enabled = get_config()["pipeline"]["reviewer_enabled"]
-    graph = build_graph(reviewer_enabled=reviewer_enabled, completion_fn=completion_fn, search_fn=search_fn)
-    state: PipelineState = graph.invoke({"ticket": ticket, "flags": [], "steps": []})
-
+def to_run_output(state: PipelineState, ticket: dict[str, Any], reviewer_enabled: bool) -> RunOutput:
     triage_result = state.get("triage")
     final_draft = state.get("draft")
     flags = state.get("flags") or []
@@ -153,3 +142,35 @@ def run_multi_agent(
         review_verdict=verdict,
         flagged_claims=[] if escalated else flags,
     )
+
+
+def iter_multi_agent(
+    ticket: dict[str, Any],
+    *,
+    reviewer_enabled: bool | None = None,
+    completion_fn: CompletionFn | None = None,
+    search_fn: SearchFn | None = None,
+) -> Iterator[StepRecord | RunOutput]:
+    if reviewer_enabled is None:
+        reviewer_enabled = get_config()["pipeline"]["reviewer_enabled"]
+    graph = build_graph(reviewer_enabled=reviewer_enabled, completion_fn=completion_fn, search_fn=search_fn)
+    state: PipelineState = {"ticket": ticket, "flags": [], "steps": []}
+    seen = 0
+    for state in graph.stream(state, stream_mode="values"):
+        for step in state["steps"][seen:]:
+            yield step
+        seen = len(state["steps"])
+    yield to_run_output(state, ticket, reviewer_enabled)
+
+
+def run_multi_agent(
+    ticket: dict[str, Any],
+    *,
+    reviewer_enabled: bool | None = None,
+    completion_fn: CompletionFn | None = None,
+    search_fn: SearchFn | None = None,
+) -> RunOutput:
+    *_, output = iter_multi_agent(
+        ticket, reviewer_enabled=reviewer_enabled, completion_fn=completion_fn, search_fn=search_fn
+    )
+    return output

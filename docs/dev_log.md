@@ -141,3 +141,5 @@ The pipeline is frozen at commit `62f373a`. Before any test-set run:
 2. Commit any label changes, then run each system once on the test set with `--confirm-test`.
 
 No further changes should be made to prompts, routing or thresholds on the basis of test-set results.
+
+Later commits add SQLite logging and the human-approval pause around the pipeline. To log each step as it finishes, the graph is now run with `stream` instead of `invoke`. Prompts, routing and thresholds are unchanged. Re-running T063 through the new code gave the same output from all four agents as the frozen dev run.
