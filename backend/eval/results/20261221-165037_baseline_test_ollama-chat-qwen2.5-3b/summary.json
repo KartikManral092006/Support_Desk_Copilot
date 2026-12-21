@@ -1,0 +1,135 @@
+{
+  "n_tickets": 120,
+  "category": {
+    "accuracy": 0.6417,
+    "macro_f1": 0.6318,
+    "confusion": {
+      "labels": [
+        "billing",
+        "shipping",
+        "returns",
+        "account",
+        "technical",
+        "other"
+      ],
+      "predicted_labels": [
+        "billing",
+        "shipping",
+        "returns",
+        "account",
+        "technical",
+        "other",
+        "none"
+      ],
+      "matrix": [
+        [
+          18,
+          1,
+          4,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          10,
+          5,
+          4,
+          2,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          16,
+          0,
+          3,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          5,
+          14,
+          1,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          0,
+          0,
+          12,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          4,
+          10,
+          7,
+          0
+        ]
+      ]
+    }
+  },
+  "urgency_accuracy": 0.6917,
+  "retrieval": {
+    "hit_rate": 0.9462,
+    "n": 93
+  },
+  "escalation": {
+    "precision": 0.4286,
+    "recall": 0.5357,
+    "f1": 0.4762,
+    "tp": 15,
+    "fp": 20,
+    "fn": 13,
+    "tn": 72
+  },
+  "needs_attention": {
+    "precision": 0.4286,
+    "recall": 0.5357,
+    "f1": 0.4762,
+    "tp": 15,
+    "fp": 20,
+    "fn": 13,
+    "tn": 72
+  },
+  "review": null,
+  "escalation_by_type": {
+    "answerable": {
+      "escalated": 0.1625,
+      "n": 80
+    },
+    "hard": {
+      "escalated": 0.6875,
+      "n": 16
+    },
+    "unanswerable": {
+      "escalated": 0.4583,
+      "n": 24
+    }
+  },
+  "citations": {
+    "answered": 85,
+    "has_citations": 0.9882,
+    "all_citations_retrieved": 0.8353,
+    "cites_a_gold_doc": 0.831
+  },
+  "schema_validity": {
+    "first_try": 1.0,
+    "after_retry": 1.0,
+    "n_calls": 120
+  },
+  "latency_ms_median": 10690,
+  "latency_ms_p95": 19874,
+  "cost_usd_per_ticket": 0.0,
+  "tokens_per_ticket": 1003
+}
