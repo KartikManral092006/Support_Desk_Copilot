@@ -21,6 +21,49 @@ Design changes made on the dev set, with evidence: [docs/dev_log.md](docs/dev_lo
 
 Note from the dev set: top-1 retrieval scores for unanswerable tickets (0.66-0.76) overlap answerable ones (0.60-0.84), so `min_retrieval_score` alone cannot catch out-of-scope tickets.
 
+## Results (test set)
+
+Each system was run once on the 120 held-out test tickets: local `qwen2.5:3b` through Ollama, temperature 0, clean tree. The code is commit `895efbd`; the two later run commits only add result files. Intervals are 95% Wilson intervals.
+
+| Metric | Baseline | Pipeline, no reviewer | Pipeline |
+|---|---|---|---|
+| Escalation recall (28 tickets should escalate) | 15/28 = 0.54 (0.36–0.70) | 25/28 = 0.89 (0.73–0.96) | 25/28 = 0.89 (0.73–0.96) |
+| Escalation precision | 15/35 = 0.43 (0.28–0.59) | 25/47 = 0.53 (0.39–0.67) | 25/51 = 0.49 (0.36–0.62) |
+| Unanswerable tickets escalated | 11/24 = 0.46 (0.28–0.65) | 22/24 = 0.92 (0.74–0.98) | 22/24 = 0.92 (0.74–0.98) |
+| Answerable tickets escalated | 13/80 = 0.16 | 16/80 = 0.20 | 19/80 = 0.24 |
+| Escalated or flagged: recall / precision | 0.54 / 0.43 | 0.89 / 0.53 | 0.93 / 0.27 |
+| Drafts flagged by the reviewer | | | 44 of 69 |
+| Category accuracy / macro F1 | 0.64 / 0.63 | 0.68 / 0.67 | 0.68 / 0.67 |
+| Urgency accuracy | 0.69 | 0.70 | 0.70 |
+| Retrieval hit rate (93 tickets with a gold doc) | 0.95 | 0.77 | 0.77 |
+| Replies citing only retrieved passages | 0.94 of 85 | 1.0 of 73 | 1.0 of 69 |
+| Replies citing a gold doc | 0.96 | 0.90 | 0.91 |
+| Valid structured output on the first try | 1.0 | 1.0 | 1.0 |
+| Groundedness (blind-labelled sample) | pending | pending | pending |
+| Tokens per ticket | 1,003 | 1,396 | 1,921 |
+| Latency median / p95 | 10.7 / 19.9 s | 15.9 / 24.1 s | 22.6 / 35.3 s |
+| Cost per ticket | $0 (local) | $0 (local) | $0 (local) |
+
+Paired comparisons on the same 120 tickets (exact McNemar test):
+
+- Both pipelines escalate 11 should-escalate tickets that the baseline answers, and answer 1 that it escalates (p = 0.006).
+- The pipeline wrongly escalates 17 tickets the baseline answers, and the baseline 11 that the pipeline answers (p = 0.34): no detectable difference in false alarms.
+- With and without the reviewer, every step before the reviewer gives the same output on all 120 tickets. The reviewer catches no extra tickets; its 4 escalations were all false alarms (p = 0.125), and it flags 44 of the 69 drafts it passes on.
+
+Where the hypotheses stand:
+
+- **H3** (escalation catches most unanswerable tickets): supported on this test set, 22 of 24 for the pipeline against 11 of 24 for the baseline. The gain comes from triage and the drafter, not the reviewer.
+- **H1** (the reviewer reduces unsupported claims): waiting for the blind groundedness labels in `backend/eval/groundedness/`. The reviewer is advisory: it flags a draft but does not change it.
+- **H2** (closing the gap to a paid model): not tested; no paid model has been run.
+
+How to read these numbers:
+
+- Three repeat runs on the dev set gave identical outputs, so the uncertainty comes from the ticket sample, not from run-to-run variation ([dev log](docs/dev_log.md), "Variance check").
+- Latency was measured on one Apple M1 laptop and moved by up to 13% between identical runs with machine load. The three test runs were made back to back.
+- Citation ids the model wrapped in brackets are matched to the passage they name ([dev log](docs/dev_log.md), "Citation ids in brackets").
+- The T119 label is still under review; every system escalated it.
+- Saved runs: `backend/eval/results/20261221-165037_baseline_test_*`, `20261221-180050_multi_agent_no_reviewer_test_*` and `20261221-171529_multi_agent_test_*`. The Evaluation page shows them ticket by ticket.
+
 ## Setup (local, Ollama only)
 
 Requirements: Python 3.10-3.12, [Ollama](https://ollama.com), Git. ([uv](https://docs.astral.sh/uv/) recommended.)
