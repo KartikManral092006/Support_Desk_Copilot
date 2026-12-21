@@ -9,28 +9,10 @@ import litellm
 from pydantic import BaseModel, ValidationError
 
 from app.config import get_config
+from app.schemas import Attempt, StepRecord
 
 T = TypeVar("T", bound=BaseModel)
 CompletionFn = Callable[..., Any]
-
-
-class Attempt(BaseModel):
-    raw: str
-    error: str | None = None
-
-
-class StepRecord(BaseModel):
-    agent: str
-    model: str
-    input_messages: list[dict[str, str]]
-    output: dict[str, Any] | None
-    valid_first_try: bool
-    valid: bool
-    attempts: list[Attempt]
-    latency_ms: int
-    prompt_tokens: int
-    completion_tokens: int
-    cost_usd: float
 
 
 def _json_schema_format(schema: type[BaseModel]) -> dict[str, Any]:
