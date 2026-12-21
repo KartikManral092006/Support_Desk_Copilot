@@ -1,0 +1,29 @@
+# Central settings for the pipeline. Change models here, not in code.
+# Thresholds marked "tune" must be tuned on data/tickets_dev.jsonl ONLY.
+
+model:
+  # LiteLLM model string. Local: "ollama_chat/<name>". Paid: "openai/<model>", "anthropic/<model>".
+  # qwen2.5:3b is a starting choice for an 8 GB machine (~2 GB download); swap freely.
+  chat: "ollama_chat/qwen2.5:3b"
+  embedding: "nomic-embed-text"     # Ollama embedding model; keep fixed across all experiments
+  temperature: 0
+  ollama_base_url: "http://localhost:11434"
+  request_timeout_s: 120
+
+pipeline:
+  max_revisions: 2
+  retrieval_top_k: 3
+  # Dev-set check (Phase 1): top-1 scores for unanswerable tickets (0.66-0.76) overlap answerable
+  # ones (0.60-0.84), so this threshold alone cannot catch out-of-scope tickets. Tune on dev only.
+  min_retrieval_score: 0.35
+  reviewer_enabled: true      # set false for the "no reviewer" ablation (Section 9.2)
+
+categories: [billing, shipping, returns, account, technical, other]   # adjust to your domain (5-7 labels)
+
+paths:
+  kb_dir: "data/kb"
+  tickets_dev: "data/tickets_dev.jsonl"
+  tickets_test: "data/tickets_test.jsonl"
+  chroma_dir: "storage/chroma"
+  sqlite_db: "storage/copilot.db"
+  eval_results_dir: "backend/eval/results"
