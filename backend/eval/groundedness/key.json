@@ -1,0 +1,652 @@
+{
+  "G001": {
+    "ticket_id": "T059",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G002": {
+    "ticket_id": "T142",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G003": {
+    "ticket_id": "T104",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G004": {
+    "ticket_id": "T075",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G005": {
+    "ticket_id": "T035",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G006": {
+    "ticket_id": "T066",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G007": {
+    "ticket_id": "T070",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G008": {
+    "ticket_id": "T056",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G009": {
+    "ticket_id": "T007",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G010": {
+    "ticket_id": "T145",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G011": {
+    "ticket_id": "T047",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G012": {
+    "ticket_id": "T045",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G013": {
+    "ticket_id": "T137",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G014": {
+    "ticket_id": "T042",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G015": {
+    "ticket_id": "T088",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G016": {
+    "ticket_id": "T075",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G017": {
+    "ticket_id": "T088",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G018": {
+    "ticket_id": "T035",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G019": {
+    "ticket_id": "T123",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G020": {
+    "ticket_id": "T046",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G021": {
+    "ticket_id": "T111",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G022": {
+    "ticket_id": "T095",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G023": {
+    "ticket_id": "T042",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G024": {
+    "ticket_id": "T144",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G025": {
+    "ticket_id": "T046",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G026": {
+    "ticket_id": "T147",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G027": {
+    "ticket_id": "T101",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G028": {
+    "ticket_id": "T146",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G029": {
+    "ticket_id": "T080",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G030": {
+    "ticket_id": "T002",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G031": {
+    "ticket_id": "T115",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G032": {
+    "ticket_id": "T142",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G033": {
+    "ticket_id": "T053",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G034": {
+    "ticket_id": "T103",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G035": {
+    "ticket_id": "T059",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G036": {
+    "ticket_id": "T127",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G037": {
+    "ticket_id": "T137",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G038": {
+    "ticket_id": "T145",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G039": {
+    "ticket_id": "T002",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G040": {
+    "ticket_id": "T021",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G041": {
+    "ticket_id": "T049",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G042": {
+    "ticket_id": "T013",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G043": {
+    "ticket_id": "T031",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G044": {
+    "ticket_id": "T041",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G045": {
+    "ticket_id": "T066",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G046": {
+    "ticket_id": "T146",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G047": {
+    "ticket_id": "T028",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G048": {
+    "ticket_id": "T047",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G049": {
+    "ticket_id": "T135",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G050": {
+    "ticket_id": "T006",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G051": {
+    "ticket_id": "T028",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G052": {
+    "ticket_id": "T095",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G053": {
+    "ticket_id": "T070",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G054": {
+    "ticket_id": "T007",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G055": {
+    "ticket_id": "T031",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G056": {
+    "ticket_id": "T006",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G057": {
+    "ticket_id": "T090",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G058": {
+    "ticket_id": "T097",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G059": {
+    "ticket_id": "T093",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G060": {
+    "ticket_id": "T045",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G061": {
+    "ticket_id": "T092",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G062": {
+    "ticket_id": "T147",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G063": {
+    "ticket_id": "T072",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G064": {
+    "ticket_id": "T083",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G065": {
+    "ticket_id": "T093",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G066": {
+    "ticket_id": "T018",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G067": {
+    "ticket_id": "T135",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G068": {
+    "ticket_id": "T077",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G069": {
+    "ticket_id": "T018",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G070": {
+    "ticket_id": "T013",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G071": {
+    "ticket_id": "T027",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G072": {
+    "ticket_id": "T101",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G073": {
+    "ticket_id": "T073",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G074": {
+    "ticket_id": "T080",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G075": {
+    "ticket_id": "T104",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G076": {
+    "ticket_id": "T123",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G077": {
+    "ticket_id": "T090",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G078": {
+    "ticket_id": "T103",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G079": {
+    "ticket_id": "T097",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G080": {
+    "ticket_id": "T077",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G081": {
+    "ticket_id": "T073",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G082": {
+    "ticket_id": "T056",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G083": {
+    "ticket_id": "T115",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G084": {
+    "ticket_id": "T041",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G085": {
+    "ticket_id": "T055",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G086": {
+    "ticket_id": "T117",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G087": {
+    "ticket_id": "T053",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G088": {
+    "ticket_id": "T072",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G089": {
+    "ticket_id": "T049",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G090": {
+    "ticket_id": "T083",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G091": {
+    "ticket_id": "T092",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G092": {
+    "ticket_id": "T021",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G093": {
+    "ticket_id": "T027",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G094": {
+    "ticket_id": "T033",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G095": {
+    "ticket_id": "T055",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G096": {
+    "ticket_id": "T127",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G097": {
+    "ticket_id": "T111",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G098": {
+    "ticket_id": "T033",
+    "systems": [
+      "multi_agent",
+      "multi_agent_no_reviewer"
+    ]
+  },
+  "G099": {
+    "ticket_id": "T117",
+    "systems": [
+      "baseline"
+    ]
+  },
+  "G100": {
+    "ticket_id": "T144",
+    "systems": [
+      "baseline"
+    ]
+  }
+}
