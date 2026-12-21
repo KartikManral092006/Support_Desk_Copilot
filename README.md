@@ -17,6 +17,8 @@ Full plan, hypotheses and evaluation design: [PROJECT_PLAN.md](PROJECT_PLAN.md).
 | 6 - Frontend | not started |
 | 7 - Model comparison and delivery | not started |
 
+Note from the dev set: top-1 retrieval scores for unanswerable tickets (0.66-0.76) overlap answerable ones (0.60-0.84), so `min_retrieval_score` alone cannot catch out-of-scope tickets.
+
 ## Setup (local, Ollama only)
 
 Requirements: Python 3.10-3.12, [Ollama](https://ollama.com), Git. ([uv](https://docs.astral.sh/uv/) recommended.)

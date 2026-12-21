@@ -1,13 +1,3 @@
-"""Split the labelled tickets ONCE into dev (30) and test (120), then freeze.
-
-Run from backend/:  python scripts/split_tickets.py path/to/tickets_all.jsonl
-
-Stratified by ticket type (answerable / unanswerable / hard) so both splits have the
-same mix: 20/6/4 in dev, 80/24/16 in test. Fixed seed, so the split is reproducible.
-Refuses to overwrite existing split files: re-splitting after you have looked at results
-is a form of leakage (PROJECT_PLAN.md Section 5.4).
-"""
-
 import json
 import random
 import sys
@@ -16,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.config import get_config, repo_path  # noqa: E402
+from app.config import get_config, repo_path
 
 SEED = 42
 DEV_PER_TYPE = {"answerable": 20, "unanswerable": 6, "hard": 4}
@@ -24,7 +14,7 @@ DEV_PER_TYPE = {"answerable": 20, "unanswerable": 6, "hard": 4}
 
 def main() -> None:
     if len(sys.argv) != 2:
-        raise SystemExit(__doc__)
+        raise SystemExit("usage: python scripts/split_tickets.py path/to/tickets_all.jsonl")
     paths = get_config()["paths"]
     dev_path, test_path = repo_path(paths["tickets_dev"]), repo_path(paths["tickets_test"])
     if dev_path.exists() or test_path.exists():

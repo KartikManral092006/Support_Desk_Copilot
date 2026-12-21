@@ -28,7 +28,7 @@ def test_long_section_is_split_on_paragraphs():
     long_section = "## Big\n" + "\n\n".join(["word " * 100] * 4)
     chunks = chunk_markdown("doc", "# Doc\n" + long_section, max_words=250)
     assert len(chunks) == 2
-    assert all(len(c.text.split()) <= 260 for c in chunks)  # 250 + short title prefix
+    assert all(len(c.text.split()) <= 260 for c in chunks)
 
 
 def test_text_before_first_heading_is_kept():

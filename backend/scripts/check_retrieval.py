@@ -1,20 +1,11 @@
-"""Phase 1 check: run plain vector search for dev tickets and print what comes back.
-
-Run from backend/ after ingest:  python scripts/check_retrieval.py [n_tickets]
-
-Uses the DEV set only. Read the printed chunks yourself: the hit-rate number is a
-summary, but the point of this step is to see whether the passages make sense.
-The query here is the raw subject + body (no LLM rewrite yet; that comes in Phase 3).
-"""
-
 import json
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.config import get_config, repo_path  # noqa: E402
-from app.kb.store import search  # noqa: E402
+from app.config import get_config, repo_path
+from app.kb.store import search
 
 
 def main() -> None:

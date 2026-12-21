@@ -1,5 +1,3 @@
-"""Load config.yaml and .env once, so every module reads the same settings."""
-
 from __future__ import annotations
 
 import os
@@ -23,5 +21,4 @@ def get_config() -> dict[str, Any]:
 
 
 def repo_path(relative: str) -> Path:
-    """Resolve a path from config.yaml (written relative to the repo root)."""
     return REPO_ROOT / relative

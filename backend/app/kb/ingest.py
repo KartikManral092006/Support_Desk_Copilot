@@ -1,17 +1,3 @@
-"""Chunk and embed help docs into Chroma (Phase 1).
-
-Run from backend/ (Ollama must be running):  python -m app.kb.ingest
-
-Design choices:
-- doc_id is the file stem, so it stays stable as long as the file name does.
-- Chunks follow `## ` headings: help articles are already organised by topic, and a
-  heading-sized chunk (roughly 40-150 words here) is small enough for a 3B model's prompt.
-  Sections over MAX_WORDS are split further on blank lines.
-- Each chunk is prefixed with "<article title> - <section heading>" so a section
-  like "## Time limit" still carries its subject when it is embedded on its own.
-- Re-running rebuilds the collection from scratch (idempotent, never duplicates).
-"""
-
 from __future__ import annotations
 
 import re
@@ -34,7 +20,6 @@ class Chunk:
 
 
 def _split_long(text: str, max_words: int) -> list[str]:
-    """Split text on paragraph breaks so no piece exceeds max_words (unless one paragraph does)."""
     pieces, current = [], []
     for para in re.split(r"\n\s*\n", text.strip()):
         if current and len(" ".join(current + [para]).split()) > max_words:
@@ -47,13 +32,11 @@ def _split_long(text: str, max_words: int) -> list[str]:
 
 
 def chunk_markdown(doc_id: str, markdown: str, max_words: int = MAX_WORDS) -> list[Chunk]:
-    """Turn one article into chunks. Pure function: no I/O, easy to unit-test."""
     lines = markdown.strip().splitlines()
     title = doc_id
     if lines and lines[0].startswith("# "):
         title = lines[0][2:].strip()
         lines = lines[1:]
-    # Drop the "Category: x" note: it is metadata, not help content.
     lines = [ln for ln in lines if not ln.lower().startswith("category:")]
 
     sections: list[tuple[str, list[str]]] = [("Overview", [])]

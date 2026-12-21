@@ -1,17 +1,12 @@
-"""Phase 0 smoke test: one LiteLLM call to the model in config.yaml.
-
-Run from backend/ with Ollama running:  python scripts/hello_llm.py
-"""
-
 import sys
 import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import litellm  # noqa: E402
+import litellm
 
-from app.config import get_config  # noqa: E402
+from app.config import get_config
 
 
 def main() -> None:
