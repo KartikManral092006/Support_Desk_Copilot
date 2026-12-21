@@ -130,7 +130,7 @@ The reviewer's own verdict is still almost constant: "revise" on 23 drafts and "
 - **Small sample.** 7 should-escalate dev tickets; most differences above are one to three tickets.
 - **One change at a time** was not followed in v2.
 - **Generated data.** The knowledge base and all tickets were generated with an LLM (Claude) from one fact sheet. The tickets therefore share wording with the documents (see `data/README.md`).
-- **Single runs.** Every number comes from one run at temperature 0. The variance check in PROJECT_PLAN.md Section 9.4 has not been done yet.
+- **Single runs.** Every number comes from one run at temperature 0. The variance check in PROJECT_PLAN.md Section 9.4 was done later; see "Variance check" below.
 - **Unlabelled flag quality.** Flag precision above is an informal judgement; the blind groundedness labelling in Section 9.3 should replace it.
 
 ## Frozen for the test run
@@ -164,3 +164,20 @@ The other dev runs had no bracketed ids, so their numbers did not change. The no
 The two v1 runs (`20261221-141140`, `20261221-143102`) use the escalation reason `revision_limit`, which the schema dropped when the reviewer became advisory, so they stopped loading: they could not be re-scored, and the Evaluation page could not show them ticket by ticket. The schema accepts `revision_limit` again so old runs load; no current pipeline step produces it. Re-scoring them added the "escalated or flagged" numbers, which equal their escalation numbers because v1 never flagged a draft; no existing number changed. They contain no bracketed ids.
 
 The ticket page matched cited ids exactly too, so the Sources panel showed a bracketed citation as "Not cited" and the citation list under the draft said the search did not return it. The page now strips the brackets the same way before matching. The stored outputs keep the ids as the model wrote them.
+
+## Variance check
+
+PROJECT_PLAN.md Section 9.4 asks for three runs of the full pipeline on a 30-ticket subset. The full pipeline (`multi_agent`) was run three times on the dev split, back to back, at commit `6027ff7` with a clean tree: runs `20261221-190120`, `20261221-191329` and `20261221-192618`. The v4 dev run `20261221-151052`, made earlier at commit `e16d301`, was compared as well. Setup: Ollama 0.32.5, `qwen2.5:3b` (digest `357c53fb659c`), `nomic-embed-text` (digest `0a109f422b47`), temperature 0, an Apple M1.
+
+All four runs gave the same output on all 30 tickets at every step: triage, search query, retrieved passages, draft, citations, review verdict and flags. Every quality metric is therefore identical across the runs (escalation P / R 0.57 / 0.57, escalated-or-flagged recall 0.86). Only latency varied:
+
+| Run | Latency median | Latency p95 |
+|---|---|---|
+| `20261221-190120` | 22.5 s | 35.1 s |
+| `20261221-191329` | 25.2 s | 38.3 s |
+| `20261221-192618` | 25.2 s | 39.4 s |
+| `20261221-151052` (v4) | 25.4 s | 35.1 s |
+
+At temperature 0 on this setup, run-to-run variation in quality is zero, so it is smaller than any gap between systems. The uncertainty that remains in a comparison comes from the ticket sample, which is why the test-set comparisons use confidence intervals and paired tests. Latency moved by up to about 13% between identical runs, with machine load, so latencies should only be compared between runs made back to back.
+
+This holds for this machine, this Ollama version and these model builds; other hardware or versions may change the greedy output slightly. It also says nothing about how sensitive the pipeline is to the wording of a ticket.
