@@ -6,13 +6,19 @@ from app.schemas import RetrievedPassage
 
 PROMPT_DIR = Path(__file__).resolve().parent / "prompts"
 _TICKET_TAG = re.compile(r"<\s*/?\s*ticket\s*>", flags=re.IGNORECASE)
+_INCLUDE = re.compile(r"\{\{(\w+)\}\}")
+
+
+def _expand(name: str, seen: tuple[str, ...]) -> str:
+    if name in seen:
+        raise ValueError(f"prompt include cycle: {' -> '.join(seen + (name,))}")
+    text = (PROMPT_DIR / f"{name}.md").read_text(encoding="utf-8")
+    return _INCLUDE.sub(lambda m: _expand(m.group(1), seen + (name,)).strip(), text)
 
 
 @lru_cache
 def load_prompt(name: str) -> str:
-    text = (PROMPT_DIR / f"{name}.md").read_text(encoding="utf-8")
-    labels = (PROMPT_DIR / "labels.md").read_text(encoding="utf-8")
-    return text.replace("{{labels}}", labels.strip()).strip()
+    return _expand(name, ()).strip()
 
 
 def format_ticket(subject: str, body: str) -> str:

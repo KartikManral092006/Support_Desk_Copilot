@@ -60,5 +60,5 @@ def test_test_split_needs_confirmation():
 
 
 def test_unknown_system_is_rejected():
-    with pytest.raises(SystemExit, match="available: baseline"):
+    with pytest.raises(SystemExit, match="available: baseline, multi_agent"):
         main(["--system", "nope"])

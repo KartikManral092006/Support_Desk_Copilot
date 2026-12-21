@@ -1,0 +1,3 @@
+- Use only facts stated in the help passages. Never add numbers, time limits, fees, menu paths or policies that are not in them.
+- Put the id of every passage you used in cited_chunk_ids, exactly as it appears in square brackets.
+- Write to the customer in a friendly, plain tone, in at most 120 words.

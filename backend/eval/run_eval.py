@@ -17,9 +17,16 @@ SystemFn = Callable[[dict[str, Any]], RunOutput]
 
 
 def available_systems() -> dict[str, SystemFn]:
-    from app.baseline import run_baseline
+    from functools import partial
 
-    return {"baseline": run_baseline}
+    from app.baseline import run_baseline
+    from app.graph import run_multi_agent
+
+    return {
+        "baseline": run_baseline,
+        "multi_agent": partial(run_multi_agent, reviewer_enabled=True),
+        "multi_agent_no_reviewer": partial(run_multi_agent, reviewer_enabled=False),
+    }
 
 
 def load_tickets(split: str) -> list[dict[str, Any]]:

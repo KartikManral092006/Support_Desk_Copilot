@@ -7,10 +7,14 @@ Urgency = Literal["low", "medium", "high"]
 
 
 class TriageResult(BaseModel):
+    summary: str
     category: Category
     urgency: Urgency
-    summary: str
     needs_human: bool
+
+
+class SearchQuery(BaseModel):
+    query: str
 
 
 class RetrievedPassage(BaseModel):
@@ -26,9 +30,9 @@ class DraftReply(BaseModel):
 
 
 class ReviewResult(BaseModel):
-    verdict: Literal["approve", "revise", "escalate"]
     unsupported_claims: list[str]
     feedback: str
+    verdict: Literal["approve", "revise", "escalate"]
 
 
 class BaselineOutput(BaseModel):
@@ -65,7 +69,7 @@ class RunOutput(BaseModel):
     category: Category | None
     urgency: Urgency | None
     escalated: bool
-    escalation_reason: Literal["model", "invalid_output", "low_retrieval_score", "revision_limit"] | None
+    escalation_reason: Literal["model", "triage", "reviewer", "invalid_output", "low_retrieval_score", "revision_limit"] | None
     reply: str
     cited_chunk_ids: list[str]
     passages: list[RetrievedPassage]
