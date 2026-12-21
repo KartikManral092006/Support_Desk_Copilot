@@ -13,6 +13,19 @@ from app.schemas import Attempt, StepRecord
 
 T = TypeVar("T", bound=BaseModel)
 CompletionFn = Callable[..., Any]
+LOCAL_PROVIDER = "ollama_chat"
+PAID_PROVIDERS = {"openai": "OPENAI_API_KEY", "anthropic": "ANTHROPIC_API_KEY"}
+
+
+def model_problem(chat: str) -> str | None:
+    provider, _, name = chat.partition("/")
+    if not provider or not name:
+        return "model must look like provider/name, e.g. ollama_chat/qwen2.5:3b"
+    if provider == "ollama":
+        return f"use ollama_chat/{name}; the pipeline has only been tested through Ollama's chat endpoint"
+    if provider != LOCAL_PROVIDER and provider not in PAID_PROVIDERS:
+        return f"unsupported provider {provider!r}; use ollama_chat, openai or anthropic"
+    return None
 
 
 def _json_schema_format(schema: type[BaseModel]) -> dict[str, Any]:

@@ -64,9 +64,14 @@ def test_unknown_system_is_rejected():
         main(["--system", "nope"])
 
 
+def test_plain_ollama_route_is_refused():
+    with pytest.raises(SystemExit, match="use ollama_chat/qwen2.5:3b"):
+        main(["--system", "baseline", "--model", "ollama/qwen2.5:3b"])
+
+
 def test_resume_of_a_finished_run_only_rescores(tmp_path, monkeypatch, capsys):
     import eval.run_eval as run_eval
-    meta = {"system": "baseline", "split": "dev", "model": "m", "ticket_ids": ["T1", "T2"]}
+    meta = {"system": "baseline", "split": "dev", "model": "ollama_chat/m", "ticket_ids": ["T1", "T2"]}
     evaluate(fake_system, TICKETS, tmp_path / "run", meta, log=lambda _: None)
     (tmp_path / "run/summary.json").unlink()
     fake_system.calls = []

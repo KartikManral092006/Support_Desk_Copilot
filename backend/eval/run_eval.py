@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from app.config import REPO_ROOT, get_config, repo_path
+from app.llm import model_problem
 from app.schemas import RunOutput
 from eval.metrics import summarize
 
@@ -187,6 +188,9 @@ def main(argv: list[str] | None = None) -> None:
         model_slug = re.sub(r"[^a-zA-Z0-9.]+", "-", cfg["model"]["chat"]).strip("-")
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
         out_dir = results_dir / f"{stamp}_{args.system}_{args.split}_{model_slug}"
+    problem = model_problem(cfg["model"]["chat"])
+    if problem:
+        sys.exit(f"model {cfg['model']['chat']!r}: {problem}")
     if metadata.get("git_dirty"):
         print("warning: uncommitted changes; this run may not be reproducible from git_commit")
 

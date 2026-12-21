@@ -188,6 +188,7 @@ def test_available_models_when_ollama_is_down(client, monkeypatch):
 
 @pytest.mark.parametrize("chat, code", [
     ("ollama_chat/llama-not-pulled", 400),
+    ("ollama/qwen2.5:3b", 400),
     ("qwen2.5:3b", 400),
     ("someprovider/model", 400),
     ("openai/gpt-x", 400),
@@ -198,6 +199,13 @@ def test_switch_model_rejects_bad_choices(client, monkeypatch, chat, code):
     before = get_config()["model"]["chat"]
     assert client.put("/api/config/model", json={"chat": chat}).status_code == code
     assert get_config()["model"]["chat"] == before
+
+
+def test_switch_model_points_plain_ollama_to_the_chat_route(client, monkeypatch):
+    monkeypatch.setattr(system, "ollama_models", lambda: {"qwen2.5:3b"})
+    response = client.put("/api/config/model", json={"chat": "ollama/qwen2.5:3b"})
+    assert response.status_code == 400
+    assert "use ollama_chat/qwen2.5:3b" in response.json()["detail"]
 
 
 def test_switch_model_refused_while_a_run_is_active(client, monkeypatch, tmp_path):

@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.llm import call_structured
+from app.llm import call_structured, model_problem
 from app.schemas import TriageResult
 
 VALID = '{"category": "returns", "urgency": "medium", "summary": "Refund missing", "needs_human": false}'
@@ -86,3 +86,19 @@ def test_transport_error_is_raised_not_retried():
     with pytest.raises(ConnectionError):
         call_structured(MESSAGES, TriageResult, agent="triage", completion_fn=down)
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize("chat", ["ollama_chat/qwen2.5:3b", "openai/gpt-4o-mini", "anthropic/claude-haiku-5-5"])
+def test_supported_model_strings(chat):
+    assert model_problem(chat) is None
+
+
+@pytest.mark.parametrize("chat, expected", [
+    ("ollama/qwen2.5:3b", "use ollama_chat/qwen2.5:3b"),
+    ("qwen2.5:3b", "provider/name"),
+    ("/qwen2.5:3b", "provider/name"),
+    ("ollama_chat/", "provider/name"),
+    ("someprovider/model", "unsupported provider 'someprovider'"),
+])
+def test_unsupported_model_strings(chat, expected):
+    assert expected in model_problem(chat)
