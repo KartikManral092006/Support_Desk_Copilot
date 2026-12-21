@@ -126,6 +126,13 @@ def format_summary(s: dict[str, Any]) -> str:
         f"latency median / p95  {s['latency_ms_median']} / {s['latency_ms_p95']} ms",
         f"cost per ticket       ${s['cost_usd_per_ticket']}",
     ]
+    if s.get("review"):
+        att, rev = s["needs_attention"], s["review"]
+        lines += [
+            f"attention P / R       {att['precision']} / {att['recall']}  (escalated or flagged)",
+            f"review verdicts       {rev['verdicts']}",
+            f"flagged drafts        {rev['flagged_share']}  (flags kept {rev['kept_flags']} of {rev['raw_flags']} raw)",
+        ]
     lines.append("escalation rate by ticket type")
     lines += [f"  {t}".ljust(22) + f"{v['escalated']} (n={v['n']})" for t, v in s["escalation_by_type"].items()]
     return "\n".join(lines)

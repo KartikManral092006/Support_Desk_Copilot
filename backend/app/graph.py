@@ -6,7 +6,7 @@ from langgraph.graph import END, START, StateGraph
 
 from app.agents.drafter import draft
 from app.agents.retriever import SearchFn, retrieve, rewrite_query
-from app.agents.reviewer import review
+from app.agents.reviewer import grounded_flags, review
 from app.agents.triage import triage
 from app.baseline import HOLDING_REPLY
 from app.config import get_config
@@ -21,7 +21,7 @@ class PipelineState(TypedDict, total=False):
     passages: list[RetrievedPassage]
     draft: DraftReply | None
     review: ReviewResult | None
-    revision_count: int
+    flags: list[str]
     steps: Annotated[list[StepRecord], operator.add]
 
 
@@ -43,21 +43,17 @@ def route_after_drafter(state: PipelineState, reviewer_enabled: bool) -> Literal
     return "reviewer" if reviewer_enabled else "done"
 
 
-def effective_verdict(result: ReviewResult | None) -> str | None:
+def route_after_reviewer(state: PipelineState) -> Literal["done", "escalate"]:
+    result = state.get("review")
+    return "escalate" if result is None or result.verdict == "escalate" else "done"
+
+
+def review_verdict(result: ReviewResult | None, flags: list[str]) -> str | None:
     if result is None:
         return None
-    if result.verdict == "revise" and not result.unsupported_claims:
-        return "approve"
-    return result.verdict
-
-
-def route_after_reviewer(state: PipelineState, max_revisions: int) -> Literal["done", "drafter", "escalate"]:
-    verdict = effective_verdict(state.get("review"))
-    if verdict is None or verdict == "escalate":
+    if result.verdict == "escalate":
         return "escalate"
-    if verdict == "approve":
-        return "done"
-    return "drafter" if state.get("revision_count", 0) < max_revisions else "escalate"
+    return "revise" if flags else "approve"
 
 
 def escalation_reason(state: PipelineState) -> str:
@@ -65,7 +61,7 @@ def escalation_reason(state: PipelineState) -> str:
     if steps and not steps[-1].valid:
         return "invalid_output"
     if state.get("review") is not None:
-        return "reviewer" if effective_verdict(state["review"]) == "escalate" else "revision_limit"
+        return "reviewer"
     if "passages" in state:
         return "low_retrieval_score"
     return "triage"
@@ -91,14 +87,13 @@ def build_graph(
         return {"query": rewritten.query, "passages": passages, "steps": [step]}
 
     def drafter_node(state: PipelineState) -> dict[str, Any]:
-        previous = state.get("draft")
-        result, step = draft(state["ticket"], state["passages"], previous, state.get("review"), completion_fn)
-        count = state.get("revision_count", 0) + (1 if previous is not None else 0)
-        return {"draft": result, "revision_count": count, "steps": [step]}
+        result, step = draft(state["ticket"], state["passages"], completion_fn)
+        return {"draft": result, "steps": [step]}
 
     def reviewer_node(state: PipelineState) -> dict[str, Any]:
         result, step = review(state["ticket"], state["passages"], state["draft"], completion_fn)
-        return {"review": result, "steps": [step]}
+        flags = grounded_flags(result.unsupported_claims, state["draft"].reply) if result else []
+        return {"review": result, "flags": flags, "steps": [step]}
 
     graph = StateGraph(PipelineState)
     graph.add_node("triage", triage_node)
@@ -118,11 +113,7 @@ def build_graph(
         partial(route_after_drafter, reviewer_enabled=reviewer_enabled),
         {"reviewer": "reviewer", "done": END, "escalate": "escalate"},
     )
-    graph.add_conditional_edges(
-        "reviewer",
-        partial(route_after_reviewer, max_revisions=pipeline["max_revisions"]),
-        {"done": END, "drafter": "drafter", "escalate": "escalate"},
-    )
+    graph.add_conditional_edges("reviewer", route_after_reviewer, {"done": END, "escalate": "escalate"})
     graph.add_edge("escalate", END)
     return graph.compile()
 
@@ -137,13 +128,13 @@ def run_multi_agent(
     if reviewer_enabled is None:
         reviewer_enabled = get_config()["pipeline"]["reviewer_enabled"]
     graph = build_graph(reviewer_enabled=reviewer_enabled, completion_fn=completion_fn, search_fn=search_fn)
-    state: PipelineState = graph.invoke({"ticket": ticket, "revision_count": 0, "steps": []})
+    state: PipelineState = graph.invoke({"ticket": ticket, "flags": [], "steps": []})
 
     triage_result = state.get("triage")
     final_draft = state.get("draft")
-    review_result = state.get("review")
-    approved = final_draft is not None and (not reviewer_enabled or effective_verdict(review_result) == "approve")
-    escalated = not approved
+    flags = state.get("flags") or []
+    verdict = review_verdict(state.get("review"), flags) if "review" in state else None
+    escalated = final_draft is None or (reviewer_enabled and verdict in (None, "escalate"))
     return RunOutput(
         ticket_id=ticket["id"],
         system="multi_agent" if reviewer_enabled else "multi_agent_no_reviewer",
@@ -156,4 +147,6 @@ def run_multi_agent(
         cited_chunk_ids=[] if escalated else final_draft.cited_chunk_ids,
         passages=state.get("passages") or [],
         steps=state["steps"],
+        review_verdict=verdict,
+        flagged_claims=[] if escalated else flags,
     )

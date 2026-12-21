@@ -6,7 +6,6 @@ model:
   request_timeout_s: 120
 
 pipeline:
-  max_revisions: 2
   retrieval_top_k: 3
   min_retrieval_score: 0.35
   reviewer_enabled: true

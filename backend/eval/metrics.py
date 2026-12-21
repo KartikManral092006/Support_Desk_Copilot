@@ -1,4 +1,4 @@
-from collections import defaultdict
+from collections import Counter, defaultdict
 from statistics import median
 from typing import Any
 
@@ -101,6 +101,26 @@ def escalation_rate_by_type(types: list[str], predicted: list[bool]) -> dict[str
     return {t: {"escalated": _ratio(sum(v), len(v)), "n": len(v)} for t, v in sorted(groups.items())}
 
 
+def review_metrics(outputs: list[RunOutput]) -> dict[str, Any] | None:
+    reviewed = [o for o in outputs if o.review_verdict is not None]
+    if not reviewed:
+        return None
+    answered = [o for o in reviewed if not o.escalated]
+    raw = sum(
+        len((s.output or {}).get("unsupported_claims", []))
+        for o in answered
+        for s in o.steps
+        if s.agent == "reviewer"
+    )
+    return {
+        "reviewed": len(reviewed),
+        "verdicts": dict(sorted(Counter(o.review_verdict for o in reviewed).items())),
+        "flagged_share": _ratio(sum(bool(o.flagged_claims) for o in answered), len(answered)),
+        "raw_flags": raw,
+        "kept_flags": sum(len(o.flagged_claims) for o in answered),
+    }
+
+
 def summarize(tickets: list[dict[str, Any]], outputs: list[RunOutput]) -> dict[str, Any]:
     by_id = {o.ticket_id: o for o in outputs}
     missing = [t["id"] for t in tickets if t["id"] not in by_id]
@@ -115,6 +135,10 @@ def summarize(tickets: list[dict[str, Any]], outputs: list[RunOutput]) -> dict[s
         "urgency_accuracy": urgency_accuracy([t["urgency"] for t in tickets], [o.urgency for o in paired]),
         "retrieval": retrieval_hit_rate(gold_docs, [[p.doc_id for p in o.passages] for o in paired]),
         "escalation": escalation_metrics([t["should_escalate"] for t in tickets], escalated),
+        "needs_attention": escalation_metrics(
+            [t["should_escalate"] for t in tickets], [o.escalated or bool(o.flagged_claims) for o in paired]
+        ),
+        "review": review_metrics(paired),
         "escalation_by_type": escalation_rate_by_type([t.get("type", "unknown") for t in tickets], escalated),
         "citations": citation_metrics(paired, gold_docs),
         "schema_validity": schema_validity(paired),

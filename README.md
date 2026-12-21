@@ -10,8 +10,8 @@ Full plan, hypotheses and evaluation design: [PROJECT_PLAN.md](PROJECT_PLAN.md).
 |---|---|
 | 0 - Setup | done: local model answers through LiteLLM |
 | 1 - Data | done: 28 KB articles, 150 tickets (30 dev / 120 test, frozen); labels need a human read-through |
-| 2 - Baseline + eval harness | not started |
-| 3 - Multi-agent pipeline | not started |
+| 2 - Baseline + eval harness | done on dev; one test-set run pending after the label read-through |
+| 3 - Multi-agent pipeline | triage, retriever, drafter, advisory reviewer; SQLite logging and the human-approval pause pending |
 | 4 - Evaluation and failure analysis | not started |
 | 5 - Backend API | health endpoint only |
 | 6 - Frontend | not started |

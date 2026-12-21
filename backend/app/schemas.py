@@ -69,8 +69,10 @@ class RunOutput(BaseModel):
     category: Category | None
     urgency: Urgency | None
     escalated: bool
-    escalation_reason: Literal["model", "triage", "reviewer", "invalid_output", "low_retrieval_score", "revision_limit"] | None
+    escalation_reason: Literal["model", "triage", "reviewer", "invalid_output", "low_retrieval_score"] | None
     reply: str
     cited_chunk_ids: list[str]
     passages: list[RetrievedPassage]
     steps: list[StepRecord]
+    review_verdict: Literal["approve", "revise", "escalate"] | None = None
+    flagged_claims: list[str] = []

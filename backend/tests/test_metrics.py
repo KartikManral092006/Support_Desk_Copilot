@@ -8,6 +8,7 @@ from eval.metrics import (
     escalation_rate_by_type,
     latency_and_cost,
     retrieval_hit_rate,
+    review_metrics,
     schema_validity,
     summarize,
     urgency_accuracy,
@@ -110,3 +111,38 @@ def test_summarize_pairs_by_id_and_rejects_missing_outputs():
     assert result["retrieval"]["hit_rate"] == 1.0
     with pytest.raises(ValueError):
         summarize(tickets, outputs[:1])
+
+
+def test_review_metrics_count_kept_and_raw_flags():
+    reviewer_step = step()
+    reviewer_step.agent = "reviewer"
+    reviewer_step.output = {"unsupported_claims": ["a", "b"]}
+    flagged = output("T1", steps=[reviewer_step])
+    flagged.review_verdict, flagged.flagged_claims = "revise", ["a"]
+    clean = output("T2")
+    clean.review_verdict = "approve"
+    escalated = output("T3", escalated=True)
+    escalated.review_verdict = "escalate"
+    result = review_metrics([flagged, clean, escalated])
+    assert result["reviewed"] == 3
+    assert result["verdicts"] == {"approve": 1, "escalate": 1, "revise": 1}
+    assert result["flagged_share"] == 0.5
+    assert (result["kept_flags"], result["raw_flags"]) == (1, 2)
+
+
+def test_review_metrics_absent_for_baseline():
+    assert review_metrics([output()]) is None
+
+
+def test_needs_attention_counts_flagged_drafts():
+    tickets = [
+        {"id": "T1", "category": "billing", "urgency": "low", "gold_doc_ids": [], "should_escalate": True, "type": "unanswerable"},
+        {"id": "T2", "category": "billing", "urgency": "low", "gold_doc_ids": [], "should_escalate": False, "type": "answerable"},
+    ]
+    flagged = output("T1")
+    flagged.review_verdict, flagged.flagged_claims = "revise", ["invented fact"]
+    clean = output("T2")
+    clean.review_verdict = "approve"
+    result = summarize(tickets, [flagged, clean])
+    assert result["escalation"]["tp"] == 0
+    assert result["needs_attention"]["tp"] == 1 and result["needs_attention"]["tn"] == 1

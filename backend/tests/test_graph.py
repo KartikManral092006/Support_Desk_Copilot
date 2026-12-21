@@ -3,8 +3,10 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.agents.reviewer import grounded_flags, quotes_draft
 from app.graph import (
     escalation_reason,
+    review_verdict,
     route_after_drafter,
     route_after_retriever,
     route_after_reviewer,
@@ -13,12 +15,13 @@ from app.graph import (
 )
 from app.schemas import DraftReply, RetrievedPassage, ReviewResult, StepRecord, TriageResult
 
-TICKET = {"id": "T900", "subject": "refund?", "body": "where is my refund"}
+TICKET = {"id": "T900", "subject": "refund?", "body": "where is my refund, what does that mean"}
 TRIAGE_OK = {"summary": "Asks about refund timing", "category": "returns", "urgency": "medium", "needs_human": False}
 QUERY = {"query": "refund timing"}
-DRAFT = {"reply": "Refunds are issued within 5 business days.", "cited_chunk_ids": ["refund-timing#0"]}
+DRAFT_TEXT = "Refunds are issued within 5 business days. Your bank may take 3 days to show it."
+DRAFT = {"reply": DRAFT_TEXT, "cited_chunk_ids": ["refund-timing#0"]}
 APPROVE = {"unsupported_claims": [], "feedback": "", "verdict": "approve"}
-REVISE = {"unsupported_claims": ["3 days"], "feedback": "Remove 3 days.", "verdict": "revise"}
+FLAGGED = {"unsupported_claims": ["Your bank may take 3 days to show it."], "feedback": "3 days is not stated.", "verdict": "revise"}
 ESCALATE = {"unsupported_claims": [], "feedback": "", "verdict": "escalate"}
 
 
@@ -62,6 +65,10 @@ def run(model, score=0.7, reviewer_enabled=True):
     return run_multi_agent(TICKET, reviewer_enabled=reviewer_enabled, completion_fn=model, search_fn=lambda q, k: [passage(score)])
 
 
+def full_model(review):
+    return ScriptedModel(TriageResult=[TRIAGE_OK], SearchQuery=[QUERY], DraftReply=[DRAFT], ReviewResult=[review])
+
+
 def test_route_after_triage():
     assert route_after_triage({"triage": triage_result()}) == "retriever"
     assert route_after_triage({"triage": triage_result(needs_human=True)}) == "escalate"
@@ -82,29 +89,21 @@ def test_route_after_drafter():
     assert route_after_drafter({"draft": None}, reviewer_enabled=True) == "escalate"
 
 
-@pytest.mark.parametrize(
-    "verdict, revisions, expected",
-    [("approve", 0, "done"), ("revise", 0, "drafter"), ("revise", 1, "drafter"), ("revise", 2, "escalate"), ("escalate", 0, "escalate")],
-)
-def test_route_after_reviewer(verdict, revisions, expected):
-    state = {"review": review_result(verdict), "revision_count": revisions}
-    assert route_after_reviewer(state, max_revisions=2) == expected
-
-
-def test_revise_without_named_claims_counts_as_approve():
-    state = {"review": review_result("revise", claims=()), "revision_count": 0}
-    assert route_after_reviewer(state, max_revisions=2) == "done"
-
-
-def test_approved_when_reviewer_says_revise_but_names_nothing():
-    vague = {"unsupported_claims": [], "feedback": "Add more detail.", "verdict": "revise"}
-    model = ScriptedModel(TriageResult=[TRIAGE_OK], SearchQuery=[QUERY], DraftReply=[DRAFT], ReviewResult=[vague])
-    out = run(model)
-    assert not out.escalated and model.agents().count("DraftReply") == 1
+@pytest.mark.parametrize("verdict, expected", [("approve", "done"), ("revise", "done"), ("escalate", "escalate")])
+def test_route_after_reviewer_never_loops(verdict, expected):
+    assert route_after_reviewer({"review": review_result(verdict)}) == expected
 
 
 def test_route_after_reviewer_invalid_output():
-    assert route_after_reviewer({"review": None, "revision_count": 0}, max_revisions=2) == "escalate"
+    assert route_after_reviewer({"review": None}) == "escalate"
+
+
+def test_review_verdict_follows_kept_flags():
+    assert review_verdict(review_result("revise"), flags=["3 days"]) == "revise"
+    assert review_verdict(review_result("revise"), flags=[]) == "approve"
+    assert review_verdict(review_result("approve", claims=()), flags=[]) == "approve"
+    assert review_verdict(review_result("escalate", claims=()), flags=[]) == "escalate"
+    assert review_verdict(None, flags=[]) is None
 
 
 def test_escalation_reason():
@@ -112,39 +111,59 @@ def test_escalation_reason():
     assert escalation_reason({"triage": None, "steps": [step(valid=False)]}) == "invalid_output"
     assert escalation_reason({"passages": [], "steps": [step(), step()]}) == "low_retrieval_score"
     assert escalation_reason({"review": review_result("escalate"), "steps": [step()]}) == "reviewer"
-    assert escalation_reason({"review": review_result("revise"), "steps": [step()]}) == "revision_limit"
 
 
-def test_approved_on_first_review():
-    model = ScriptedModel(TriageResult=[TRIAGE_OK], SearchQuery=[QUERY], DraftReply=[DRAFT], ReviewResult=[APPROVE])
+def test_quotes_draft_accepts_exact_and_lightly_changed_quotes():
+    assert quotes_draft("Your bank may take 3 days to show it.", DRAFT_TEXT)
+    assert quotes_draft("your bank may take 3 days to show it", DRAFT_TEXT)
+    assert quotes_draft("bank may take 3 days to show", DRAFT_TEXT)
+
+
+def test_quotes_draft_rejects_text_from_ticket_or_passages():
+    assert not quotes_draft("what does that mean", DRAFT_TEXT)
+    assert not quotes_draft("Refunds go to the original payment method.", DRAFT_TEXT)
+    assert not quotes_draft("", DRAFT_TEXT)
+
+
+def test_grounded_flags_keeps_only_draft_quotes_once():
+    claims = ["Your bank may take 3 days to show it.", "what does that mean", "Your bank may take 3 days to show it."]
+    assert grounded_flags(claims, DRAFT_TEXT) == ["Your bank may take 3 days to show it."]
+
+
+def test_clean_draft_is_delivered():
+    model = full_model(APPROVE)
     out = run(model)
     assert model.agents() == ["TriageResult", "SearchQuery", "DraftReply", "ReviewResult"]
-    assert not out.escalated and out.reply == DRAFT["reply"] and out.cited_chunk_ids == ["refund-timing#0"]
-    assert out.category == "returns" and out.system == "multi_agent"
+    assert not out.escalated and out.reply == DRAFT_TEXT and out.cited_chunk_ids == ["refund-timing#0"]
+    assert out.review_verdict == "approve" and out.flagged_claims == []
     assert [s.agent for s in out.steps] == ["triage", "retriever", "drafter", "reviewer"]
 
 
-def test_revise_then_approve_sends_feedback_to_drafter():
-    second = {"reply": "Refunds are issued within 5 business days of receipt.", "cited_chunk_ids": ["refund-timing#0"]}
-    model = ScriptedModel(TriageResult=[TRIAGE_OK], SearchQuery=[QUERY], DraftReply=[DRAFT, second], ReviewResult=[REVISE, APPROVE])
+def test_flagged_draft_is_delivered_with_flags_and_not_redrafted():
+    model = full_model(FLAGGED)
     out = run(model)
-    assert not out.escalated and out.reply == second["reply"]
-    redraft_prompt = [m for schema, m in model.calls if schema == "DraftReply"][1][-1]["content"]
-    assert "Remove 3 days." in redraft_prompt and "- 3 days" in redraft_prompt
+    assert not out.escalated and out.reply == DRAFT_TEXT
+    assert out.review_verdict == "revise" and out.flagged_claims == ["Your bank may take 3 days to show it."]
+    assert model.agents().count("DraftReply") == 1
 
 
-def test_revise_loop_stops_at_cap():
-    model = ScriptedModel(TriageResult=[TRIAGE_OK], SearchQuery=[QUERY], DraftReply=[DRAFT] * 5, ReviewResult=[REVISE] * 5)
-    out = run(model)
-    assert out.escalated and out.escalation_reason == "revision_limit"
-    assert model.agents().count("DraftReply") == 3
-    assert model.agents().count("ReviewResult") == 3
+def test_flags_that_do_not_quote_the_draft_are_dropped():
+    misquoted = {"unsupported_claims": ["what does that mean"], "feedback": "", "verdict": "revise"}
+    out = run(full_model(misquoted))
+    assert not out.escalated and out.flagged_claims == [] and out.review_verdict == "approve"
+    assert out.steps[-1].output["unsupported_claims"] == ["what does that mean"]
 
 
 def test_reviewer_escalation():
-    model = ScriptedModel(TriageResult=[TRIAGE_OK], SearchQuery=[QUERY], DraftReply=[DRAFT], ReviewResult=[ESCALATE])
-    out = run(model)
+    out = run(full_model(ESCALATE))
     assert out.escalated and out.escalation_reason == "reviewer" and out.cited_chunk_ids == []
+    assert out.review_verdict == "escalate" and out.reply != DRAFT_TEXT
+
+
+def test_invalid_review_twice_escalates():
+    model = ScriptedModel(TriageResult=[TRIAGE_OK], SearchQuery=[QUERY], DraftReply=[DRAFT], ReviewResult=["bad", "bad"])
+    out = run(model)
+    assert out.escalated and out.escalation_reason == "invalid_output" and out.review_verdict is None
 
 
 def test_triage_escalation_skips_everything_else():
@@ -165,7 +184,7 @@ def test_no_reviewer_ablation_returns_first_draft():
     model = ScriptedModel(TriageResult=[TRIAGE_OK], SearchQuery=[QUERY], DraftReply=[DRAFT])
     out = run(model, reviewer_enabled=False)
     assert not out.escalated and out.system == "multi_agent_no_reviewer"
-    assert "ReviewResult" not in model.agents()
+    assert "ReviewResult" not in model.agents() and out.review_verdict is None
 
 
 def test_invalid_draft_twice_escalates():
