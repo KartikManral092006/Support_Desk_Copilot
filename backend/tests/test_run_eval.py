@@ -2,6 +2,7 @@ import json
 
 import pytest
 
+from app.config import get_config
 from app.schemas import RunOutput, StepRecord
 from eval.run_eval import evaluate, format_summary, main, read_outputs
 
@@ -22,8 +23,9 @@ def fake_system(ticket):
 
 
 @pytest.fixture(autouse=True)
-def reset_calls():
+def reset_calls(monkeypatch):
     fake_system.calls = []
+    monkeypatch.setitem(get_config()["model"], "chat", get_config()["model"]["chat"])
 
 
 def test_evaluate_writes_outputs_metadata_and_summary(tmp_path):
@@ -67,6 +69,38 @@ def test_unknown_system_is_rejected():
 def test_plain_ollama_route_is_refused():
     with pytest.raises(SystemExit, match="use ollama_chat/qwen2.5:3b"):
         main(["--system", "baseline", "--model", "ollama/qwen2.5:3b"])
+
+
+def test_paid_model_without_its_key_is_refused_before_anything_is_written(tmp_path, monkeypatch):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setitem(get_config()["paths"], "eval_results_dir", str(tmp_path / "results"))
+    with pytest.raises(SystemExit, match="OPENAI_API_KEY is not set"):
+        main(["--system", "baseline", "--model", "openai/gpt-4o-mini"])
+    assert not (tmp_path / "results").exists()
+
+
+def test_rescoring_a_finished_paid_run_does_not_need_the_key(tmp_path, monkeypatch):
+    import eval.run_eval as run_eval
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    meta = {"system": "baseline", "split": "dev", "model": "openai/gpt-4o-mini", "ticket_ids": ["T1", "T2"]}
+    evaluate(fake_system, TICKETS, tmp_path / "run", meta, log=lambda _: None)
+    monkeypatch.setattr(run_eval, "available_systems", lambda: {"baseline": fake_system})
+    monkeypatch.setattr(run_eval, "load_tickets", lambda split: TICKETS)
+    main(["--system", "baseline", "--resume", str(tmp_path / "run")])
+    assert json.loads((tmp_path / "run/summary.json").read_text())["n_tickets"] == 2
+
+
+def test_resuming_an_unfinished_paid_run_needs_the_key(tmp_path, monkeypatch):
+    import eval.run_eval as run_eval
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    meta = {"system": "baseline", "split": "dev", "model": "openai/gpt-4o-mini", "ticket_ids": ["T1", "T2"]}
+    evaluate(fake_system, TICKETS[:1], tmp_path / "run", meta, log=lambda _: None)
+    fake_system.calls = []
+    monkeypatch.setattr(run_eval, "available_systems", lambda: {"baseline": fake_system})
+    monkeypatch.setattr(run_eval, "load_tickets", lambda split: TICKETS)
+    with pytest.raises(SystemExit, match="OPENAI_API_KEY is not set"):
+        main(["--system", "baseline", "--resume", str(tmp_path / "run")])
+    assert fake_system.calls == []
 
 
 def test_resume_of_a_finished_run_only_rescores(tmp_path, monkeypatch, capsys):
