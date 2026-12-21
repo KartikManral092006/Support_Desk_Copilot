@@ -19,7 +19,8 @@ TICKET = {"id": "T900", "subject": "refund?", "body": "where is my refund, what 
 TRIAGE_OK = {"summary": "Asks about refund timing", "category": "returns", "urgency": "medium", "needs_human": False}
 QUERY = {"query": "refund timing"}
 DRAFT_TEXT = "Refunds are issued within 5 business days. Your bank may take 3 days to show it."
-DRAFT = {"reply": DRAFT_TEXT, "cited_chunk_ids": ["refund-timing#0"]}
+DRAFT = {"answerable": True, "reply": DRAFT_TEXT, "cited_chunk_ids": ["refund-timing#0"]}
+CANNOT_ANSWER = {"answerable": False, "reply": "A team member will follow up.", "cited_chunk_ids": []}
 APPROVE = {"unsupported_claims": [], "feedback": "", "verdict": "approve"}
 FLAGGED = {"unsupported_claims": ["Your bank may take 3 days to show it."], "feedback": "3 days is not stated.", "verdict": "revise"}
 ESCALATE = {"unsupported_claims": [], "feedback": "", "verdict": "escalate"}
@@ -87,6 +88,9 @@ def test_route_after_drafter():
     assert route_after_drafter({"draft": d}, reviewer_enabled=True) == "reviewer"
     assert route_after_drafter({"draft": d}, reviewer_enabled=False) == "done"
     assert route_after_drafter({"draft": None}, reviewer_enabled=True) == "escalate"
+    unanswerable = DraftReply(**CANNOT_ANSWER)
+    assert route_after_drafter({"draft": unanswerable}, reviewer_enabled=True) == "escalate"
+    assert route_after_drafter({"draft": unanswerable}, reviewer_enabled=False) == "escalate"
 
 
 @pytest.mark.parametrize("verdict, expected", [("approve", "done"), ("revise", "done"), ("escalate", "escalate")])
@@ -111,6 +115,7 @@ def test_escalation_reason():
     assert escalation_reason({"triage": None, "steps": [step(valid=False)]}) == "invalid_output"
     assert escalation_reason({"passages": [], "steps": [step(), step()]}) == "low_retrieval_score"
     assert escalation_reason({"review": review_result("escalate"), "steps": [step()]}) == "reviewer"
+    assert escalation_reason({"passages": [], "draft": DraftReply(**CANNOT_ANSWER), "steps": [step()]}) == "drafter"
 
 
 def test_quotes_draft_accepts_exact_and_lightly_changed_quotes():
@@ -192,3 +197,21 @@ def test_invalid_draft_twice_escalates():
     out = run(model)
     assert out.escalated and out.escalation_reason == "invalid_output"
     assert out.category == "returns"
+
+
+def test_unanswerable_draft_escalates_without_review():
+    model = ScriptedModel(TriageResult=[TRIAGE_OK], SearchQuery=[QUERY], DraftReply=[CANNOT_ANSWER])
+    out = run(model)
+    assert out.escalated and out.escalation_reason == "drafter"
+    assert "ReviewResult" not in model.agents()
+    assert out.reply != CANNOT_ANSWER["reply"] and out.cited_chunk_ids == [] and out.review_verdict is None
+
+
+def test_unanswerable_draft_escalates_in_no_reviewer_ablation():
+    model = ScriptedModel(TriageResult=[TRIAGE_OK], SearchQuery=[QUERY], DraftReply=[CANNOT_ANSWER])
+    out = run(model, reviewer_enabled=False)
+    assert out.escalated and out.escalation_reason == "drafter"
+
+
+def test_drafter_decides_answerable_before_writing_reply():
+    assert list(DraftReply.model_json_schema()["properties"])[:2] == ["answerable", "reply"]

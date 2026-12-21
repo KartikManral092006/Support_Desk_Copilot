@@ -38,7 +38,8 @@ def route_after_retriever(state: PipelineState, min_score: float) -> Literal["dr
 
 
 def route_after_drafter(state: PipelineState, reviewer_enabled: bool) -> Literal["reviewer", "done", "escalate"]:
-    if state.get("draft") is None:
+    result = state.get("draft")
+    if result is None or not result.answerable:
         return "escalate"
     return "reviewer" if reviewer_enabled else "done"
 
@@ -62,6 +63,8 @@ def escalation_reason(state: PipelineState) -> str:
         return "invalid_output"
     if state.get("review") is not None:
         return "reviewer"
+    if state.get("draft") is not None:
+        return "drafter"
     if "passages" in state:
         return "low_retrieval_score"
     return "triage"
@@ -134,7 +137,7 @@ def run_multi_agent(
     final_draft = state.get("draft")
     flags = state.get("flags") or []
     verdict = review_verdict(state.get("review"), flags) if "review" in state else None
-    escalated = final_draft is None or (reviewer_enabled and verdict in (None, "escalate"))
+    escalated = final_draft is None or not final_draft.answerable or (reviewer_enabled and verdict in (None, "escalate"))
     return RunOutput(
         ticket_id=ticket["id"],
         system="multi_agent" if reviewer_enabled else "multi_agent_no_reviewer",

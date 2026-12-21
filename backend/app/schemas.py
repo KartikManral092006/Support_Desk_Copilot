@@ -25,6 +25,7 @@ class RetrievedPassage(BaseModel):
 
 
 class DraftReply(BaseModel):
+    answerable: bool
     reply: str
     cited_chunk_ids: list[str]
 
@@ -69,7 +70,7 @@ class RunOutput(BaseModel):
     category: Category | None
     urgency: Urgency | None
     escalated: bool
-    escalation_reason: Literal["model", "triage", "reviewer", "invalid_output", "low_retrieval_score"] | None
+    escalation_reason: Literal["model", "triage", "drafter", "reviewer", "invalid_output", "low_retrieval_score"] | None
     reply: str
     cited_chunk_ids: list[str]
     passages: list[RetrievedPassage]
