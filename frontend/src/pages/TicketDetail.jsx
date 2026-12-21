@@ -6,6 +6,7 @@ import { PipelineSteps } from '@/components/PipelineSteps'
 import { Sources } from '@/components/Sources'
 import { StatusDot, StatusMark } from '@/components/StatusMark'
 import { api, followRun } from '@/lib/api'
+import { cleanCitedIds } from '@/lib/citations'
 import { shortModel } from '@/lib/evaluation'
 import { ACTIVE, ESCALATION_REASON, capitalize, fullTime } from '@/lib/labels'
 import { cn } from '@/lib/utils'
@@ -129,7 +130,7 @@ function TicketDetail({ id }) {
   const run = ticket.run
   const passages = run?.passages ?? []
   const draft = run?.draft
-  const citedIds = draft?.cited_chunk_ids ?? stepOutput(run ?? { steps: [] }, 'drafter')?.cited_chunk_ids ?? []
+  const citedIds = cleanCitedIds(draft?.cited_chunk_ids ?? stepOutput(run ?? { steps: [] }, 'drafter')?.cited_chunk_ids ?? [])
 
   return (
     <Page>

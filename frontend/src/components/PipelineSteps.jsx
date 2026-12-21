@@ -1,4 +1,5 @@
 import { motion, useReducedMotion } from 'motion/react'
+import { cleanCitedIds } from '@/lib/citations'
 import { ACTIVE, STEPS, capitalize, seconds } from '@/lib/labels'
 import { cn } from '@/lib/utils'
 
@@ -38,7 +39,7 @@ function describe(step, run) {
     }
     case 'drafter':
       if (!out.answerable) return 'Decided the help articles do not answer this ticket.'
-      return `Wrote a reply citing ${plural(out.cited_chunk_ids.length, 'source')}.`
+      return `Wrote a reply citing ${plural(cleanCitedIds(out.cited_chunk_ids).length, 'source')}.`
     case 'reviewer': {
       const raised = out.unsupported_claims.length
       const kept = run.draft?.flagged_claims.length

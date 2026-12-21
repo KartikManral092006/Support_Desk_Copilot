@@ -163,4 +163,4 @@ The other dev runs had no bracketed ids, so their numbers did not change. The no
 
 The two v1 runs (`20261221-141140`, `20261221-143102`) could not be re-scored. Their outputs use the escalation reason `revision_limit`, which the schema dropped when the reviewer became advisory, so they no longer load. They contain no bracketed ids, so their citation numbers are unaffected.
 
-The ticket page's Sources panel also matches cited ids exactly, so it shows a bracketed citation as "Not cited".
+The ticket page matched cited ids exactly too, so the Sources panel showed a bracketed citation as "Not cited" and the citation list under the draft said the search did not return it. The page now strips the brackets the same way before matching. The stored outputs keep the ids as the model wrote them.
