@@ -1,7 +1,9 @@
 import json
 
+import httpx
 import pytest
 
+from app import ollama
 from app.config import get_config
 from app.schemas import RunOutput, StepRecord
 from eval.run_eval import evaluate, format_summary, main, read_outputs
@@ -20,6 +22,10 @@ def fake_system(ticket):
     return RunOutput(ticket_id=ticket["id"], system="baseline", model="m", category=ticket["category"], urgency="low",
                      escalated=escalate, escalation_reason="model" if escalate else None, reply="", cited_chunk_ids=[],
                      passages=[], steps=[step])
+
+
+def ollama_down():
+    raise httpx.ConnectError("connection refused")
 
 
 @pytest.fixture(autouse=True)
@@ -79,6 +85,21 @@ def test_paid_model_without_its_key_is_refused_before_anything_is_written(tmp_pa
     assert not (tmp_path / "results").exists()
 
 
+def test_unreachable_ollama_is_refused_before_anything_is_written(tmp_path, monkeypatch):
+    monkeypatch.setattr(ollama, "ollama_models", ollama_down)
+    monkeypatch.setitem(get_config()["paths"], "eval_results_dir", str(tmp_path / "results"))
+    with pytest.raises(SystemExit, match="Ollama is not reachable"):
+        main(["--system", "baseline"])
+    assert not (tmp_path / "results").exists()
+
+
+def test_missing_embedding_model_is_refused(tmp_path, monkeypatch):
+    monkeypatch.setattr(ollama, "ollama_models", lambda: {"qwen2.5:3b"})
+    monkeypatch.setitem(get_config()["paths"], "eval_results_dir", str(tmp_path / "results"))
+    with pytest.raises(SystemExit, match="ollama pull nomic-embed-text"):
+        main(["--system", "baseline"])
+
+
 def test_rescoring_a_finished_paid_run_does_not_need_the_key(tmp_path, monkeypatch):
     import eval.run_eval as run_eval
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
@@ -111,6 +132,7 @@ def test_resume_of_a_finished_run_only_rescores(tmp_path, monkeypatch, capsys):
     fake_system.calls = []
     monkeypatch.setattr(run_eval, "available_systems", lambda: {"baseline": fake_system})
     monkeypatch.setattr(run_eval, "load_tickets", lambda split: TICKETS)
+    monkeypatch.setattr(ollama, "ollama_models", ollama_down)
     monkeypatch.chdir(tmp_path)
     main(["--system", "baseline", "--resume", "run"])
     assert fake_system.calls == []

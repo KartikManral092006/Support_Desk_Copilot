@@ -112,6 +112,8 @@ Edit `model.chat` in `config.yaml`, e.g. `openai/<model>` or `anthropic/<model>`
 
 Local models must use the `ollama_chat/` prefix, e.g. `ollama_chat/qwen2.5:3b`. LiteLLM also accepts `ollama/`, which goes through Ollama's completion endpoint instead of its chat endpoint; the pipeline has only been tested through the chat endpoint, so `run_eval` and the Settings page refuse `ollama/`, and the API will not start with it in `config.yaml`.
 
+Retrieval embeds queries through Ollama even when the chat model is a paid one, so every evaluation run needs Ollama. Before it starts, `run_eval` checks that Ollama is reachable and that the embedding model, and a local chat model, are pulled. Re-scoring a finished run with `--resume` needs neither Ollama nor a key.
+
 ## Layout
 
 ```

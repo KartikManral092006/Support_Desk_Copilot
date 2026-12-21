@@ -12,6 +12,7 @@ from app import db
 from app.api.deps import get_conn
 from app.config import get_config, read_config_file, repo_path
 from app.llm import LOCAL_PROVIDER, PAID_PROVIDERS, missing_key, model_problem
+from app.ollama import is_pulled, ollama_model_details, ollama_models
 from eval.metrics import ticket_outcomes
 from eval.run_eval import load_tickets, read_outputs
 
@@ -22,17 +23,6 @@ RUN_FOLDER = re.compile(r"\d{8}-\d{6}_[A-Za-z0-9._-]+")
 
 class ModelIn(BaseModel):
     chat: str
-
-
-def ollama_model_details() -> list[dict[str, Any]]:
-    base_url = get_config()["model"]["ollama_base_url"]
-    response = httpx.get(f"{base_url}/api/tags", timeout=2)
-    response.raise_for_status()
-    return response.json().get("models", [])
-
-
-def ollama_models() -> set[str]:
-    return {m["name"] for m in ollama_model_details()}
 
 
 def is_chat_model(model: dict[str, Any], embedding: str) -> bool:
@@ -102,7 +92,7 @@ def check_model(chat: str) -> None:
             available = ollama_models()
         except httpx.HTTPError as exc:
             raise HTTPException(status_code=503, detail="Ollama is not reachable") from exc
-        if name not in available and f"{name}:latest" not in available:
+        if not is_pulled(name, available):
             raise HTTPException(status_code=400, detail=f"{name} is not pulled in Ollama; run: ollama pull {name}")
     elif env_var := missing_key(chat):
         raise HTTPException(status_code=400, detail=f"{env_var} is not set in .env")

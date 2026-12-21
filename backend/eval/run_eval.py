@@ -11,6 +11,7 @@ from typing import Any, Callable
 
 from app.config import REPO_ROOT, get_config, repo_path
 from app.llm import missing_key, model_problem
+from app.ollama import ollama_problem
 from app.schemas import RunOutput
 from eval.metrics import summarize
 
@@ -193,8 +194,11 @@ def main(argv: list[str] | None = None) -> None:
     if problem:
         sys.exit(f"model {chat!r}: {problem}")
     done = {o.ticket_id for o in read_outputs(out_dir / "outputs.jsonl")}
-    if any(t["id"] not in done for t in tickets) and (env_var := missing_key(chat)):
-        sys.exit(f"model {chat!r}: {env_var} is not set in .env")
+    if any(t["id"] not in done for t in tickets):
+        if env_var := missing_key(chat):
+            sys.exit(f"model {chat!r}: {env_var} is not set in .env")
+        if problem := ollama_problem(chat, cfg["model"]["embedding"]):
+            sys.exit(problem)
     if metadata.get("git_dirty"):
         print("warning: uncommitted changes; this run may not be reproducible from git_commit")
 
