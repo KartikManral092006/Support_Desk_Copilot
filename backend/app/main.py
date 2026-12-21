@@ -1,16 +1,61 @@
-import httpx
+import logging
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import asynccontextmanager
+from pathlib import Path
+
 from fastapi import FastAPI
 
-from app.config import get_config
+from app import db
+from app.agents.retriever import SearchFn
+from app.api import system, tickets
+from app.config import get_config, repo_path
+from app.llm import CompletionFn
+from app.service import execute_run
 
-app = FastAPI(title="Support Desk Copilot")
+log = logging.getLogger("copilot")
 
 
-@app.get("/api/health")
-def health() -> dict:
-    base_url = get_config()["model"]["ollama_base_url"]
-    try:
-        ollama_ok = httpx.get(f"{base_url}/api/tags", timeout=2).status_code == 200
-    except httpx.HTTPError:
-        ollama_ok = False
-    return {"api": "ok", "ollama": "ok" if ollama_ok else "unreachable"}
+def create_app(
+    db_path: str | Path | None = None,
+    *,
+    completion_fn: CompletionFn | None = None,
+    search_fn: SearchFn | None = None,
+    run_inline: bool = False,
+) -> FastAPI:
+    path = Path(db_path) if db_path else repo_path(get_config()["paths"]["sqlite_db"])
+    executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="pipeline")
+
+    def run_in_background(run_id: str) -> None:
+        conn = db.connect(path)
+        try:
+            execute_run(conn, run_id, completion_fn=completion_fn, search_fn=search_fn)
+        except Exception:
+            log.exception("run %s failed", run_id)
+        finally:
+            conn.close()
+
+    def start_run(run_id: str) -> None:
+        if run_inline:
+            run_in_background(run_id)
+        else:
+            executor.submit(run_in_background, run_id)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        conn = db.connect(path)
+        interrupted = db.mark_interrupted(conn)
+        conn.close()
+        if interrupted:
+            log.warning("marked %d unfinished run(s) from a previous start as error", interrupted)
+        yield
+        executor.shutdown(wait=False, cancel_futures=True)
+
+    app = FastAPI(title="Support Desk Copilot", lifespan=lifespan)
+    app.state.db_path = path
+    app.state.start_run = start_run
+    app.include_router(system.router)
+    app.include_router(tickets.router)
+    return app
+
+
+app = create_app()

@@ -40,30 +40,41 @@ def validate_ticket(subject: str, body: str) -> tuple[str, str]:
     return subject, body
 
 
-def submit_ticket(
-    conn: sqlite3.Connection,
-    subject: str,
-    body: str,
-    *,
-    on_event: EventFn | None = None,
-    reviewer_enabled: bool | None = None,
-    completion_fn: CompletionFn | None = None,
-    search_fn: SearchFn | None = None,
+def create_ticket_run(
+    conn: sqlite3.Connection, subject: str, body: str, *, reviewer_enabled: bool | None = None
 ) -> dict[str, str]:
     subject, body = validate_ticket(subject, body)
-    emit = on_event or (lambda event: None)
     if reviewer_enabled is None:
         reviewer_enabled = get_config()["pipeline"]["reviewer_enabled"]
     ticket_id, run_id = f"TK-{uuid.uuid4().hex[:8]}", f"R-{uuid.uuid4().hex[:8]}"
     system = "multi_agent" if reviewer_enabled else "multi_agent_no_reviewer"
-
     db.insert_ticket(conn, ticket_id, subject, body)
     db.insert_run(conn, run_id, ticket_id, system, get_config()["model"]["chat"])
-    ticket = {"id": ticket_id, "subject": subject, "body": body}
+    return {"ticket_id": ticket_id, "run_id": run_id, "status": "queued"}
+
+
+def execute_run(
+    conn: sqlite3.Connection,
+    run_id: str,
+    *,
+    on_event: EventFn | None = None,
+    completion_fn: CompletionFn | None = None,
+    search_fn: SearchFn | None = None,
+) -> str:
+    emit = on_event or (lambda event: None)
+    run = db.run_state(conn, run_id)
+    if run is None:
+        raise NotFound(f"run {run_id} not found")
+    ticket_id = run["ticket_id"]
+    ticket = db.ticket_text(conn, ticket_id)
+    db.mark_running(conn, run_id, ticket_id)
     seq = 0
     try:
         for item in iter_multi_agent(
-            ticket, reviewer_enabled=reviewer_enabled, completion_fn=completion_fn, search_fn=search_fn
+            ticket,
+            reviewer_enabled=run["system"] == "multi_agent",
+            completion_fn=completion_fn,
+            search_fn=search_fn,
         ):
             if isinstance(item, RunOutput):
                 status = db.finish_run(conn, run_id, ticket_id, item)
@@ -73,7 +84,7 @@ def submit_ticket(
                     "status": status,
                     "escalation_reason": item.escalation_reason,
                 })
-                return {"ticket_id": ticket_id, "run_id": run_id, "status": status}
+                return status
             seq += 1
             db.insert_step(conn, run_id, seq, item)
             emit({
@@ -89,6 +100,21 @@ def submit_ticket(
         emit({"type": "error", "run_id": run_id, "message": str(exc)})
         raise
     raise RuntimeError("pipeline ended without an output")
+
+
+def submit_ticket(
+    conn: sqlite3.Connection,
+    subject: str,
+    body: str,
+    *,
+    on_event: EventFn | None = None,
+    reviewer_enabled: bool | None = None,
+    completion_fn: CompletionFn | None = None,
+    search_fn: SearchFn | None = None,
+) -> dict[str, str]:
+    created = create_ticket_run(conn, subject, body, reviewer_enabled=reviewer_enabled)
+    status = execute_run(conn, created["run_id"], on_event=on_event, completion_fn=completion_fn, search_fn=search_fn)
+    return {**created, "status": status}
 
 
 def record_decision(conn: sqlite3.Connection, run_id: str, action: Action, edited_body: str | None = None) -> str:

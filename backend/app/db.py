@@ -86,10 +86,14 @@ def connect(path: str | Path | None = None) -> sqlite3.Connection:
     return conn
 
 
+ACTIVE_STATUSES = ("queued", "running")
+FINAL_STATUSES = ("awaiting_human", "escalated", "error", "approved", "edited")
+
+
 def insert_ticket(conn: sqlite3.Connection, ticket_id: str, subject: str, body: str) -> None:
     with conn:
         conn.execute(
-            "INSERT INTO tickets (id, subject, body, status, created_at) VALUES (?, ?, ?, 'running', ?)",
+            "INSERT INTO tickets (id, subject, body, status, created_at) VALUES (?, ?, ?, 'queued', ?)",
             (ticket_id, subject, body, now()),
         )
 
@@ -97,9 +101,45 @@ def insert_ticket(conn: sqlite3.Connection, ticket_id: str, subject: str, body: 
 def insert_run(conn: sqlite3.Connection, run_id: str, ticket_id: str, system: str, model: str) -> None:
     with conn:
         conn.execute(
-            "INSERT INTO runs (id, ticket_id, system, model, final_status, started_at) VALUES (?, ?, ?, ?, 'running', ?)",
+            "INSERT INTO runs (id, ticket_id, system, model, final_status, started_at) VALUES (?, ?, ?, ?, 'queued', ?)",
             (run_id, ticket_id, system, model, now()),
         )
+
+
+def mark_running(conn: sqlite3.Connection, run_id: str, ticket_id: str) -> None:
+    with conn:
+        conn.execute("UPDATE runs SET final_status = 'running' WHERE id = ?", (run_id,))
+        conn.execute("UPDATE tickets SET status = 'running' WHERE id = ?", (ticket_id,))
+
+
+def mark_interrupted(conn: sqlite3.Connection) -> int:
+    with conn:
+        conn.execute(
+            """UPDATE tickets SET status = 'error'
+               WHERE id IN (SELECT ticket_id FROM runs WHERE final_status IN ('queued', 'running'))"""
+        )
+        cursor = conn.execute(
+            """UPDATE runs SET final_status = 'error', error = 'interrupted: the server stopped before the run finished',
+                              finished_at = ? WHERE final_status IN ('queued', 'running')""",
+            (now(),),
+        )
+    return cursor.rowcount
+
+
+def active_run_count(conn: sqlite3.Connection) -> int:
+    return conn.execute("SELECT COUNT(*) FROM runs WHERE final_status IN ('queued', 'running')").fetchone()[0]
+
+
+def run_state(conn: sqlite3.Connection, run_id: str) -> dict[str, Any] | None:
+    return _row(
+        conn.execute(
+            "SELECT id, ticket_id, system, final_status, escalation_reason, error FROM runs WHERE id = ?", (run_id,)
+        ).fetchone()
+    )
+
+
+def ticket_text(conn: sqlite3.Connection, ticket_id: str) -> dict[str, Any] | None:
+    return _row(conn.execute("SELECT id, subject, body FROM tickets WHERE id = ?", (ticket_id,)).fetchone())
 
 
 def insert_step(conn: sqlite3.Connection, run_id: str, seq: int, step: StepRecord) -> None:
@@ -178,21 +218,7 @@ def get_run(conn: sqlite3.Connection, run_id: str) -> dict[str, Any] | None:
     run = _row(conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone())
     if run is None:
         return None
-    steps = conn.execute("SELECT * FROM steps WHERE run_id = ? ORDER BY seq", (run_id,)).fetchall()
-    run["steps"] = [
-        {
-            **dict(s),
-            "input": json.loads(s["input_json"]),
-            "output": json.loads(s["output_json"]) if s["output_json"] else None,
-            "attempts": json.loads(s["attempts_json"]),
-            "valid_first_try": bool(s["valid_first_try"]),
-            "valid": bool(s["valid"]),
-        }
-        for s in steps
-    ]
-    for s in run["steps"]:
-        for key in ("input_json", "output_json", "attempts_json"):
-            s.pop(key)
+    run["steps"] = steps_after(conn, run_id, 0)
     draft = _row(conn.execute("SELECT * FROM drafts WHERE run_id = ? ORDER BY version DESC LIMIT 1", (run_id,)).fetchone())
     if draft is not None:
         for key in ("cited_chunk_ids", "flagged_claims"):
@@ -201,6 +227,22 @@ def get_run(conn: sqlite3.Connection, run_id: str) -> dict[str, Any] | None:
     run["draft"] = draft
     run["decision"] = _row(conn.execute("SELECT * FROM decisions WHERE run_id = ?", (run_id,)).fetchone())
     return run
+
+
+def _step(row: sqlite3.Row) -> dict[str, Any]:
+    step = dict(row)
+    step["input"] = json.loads(step.pop("input_json"))
+    output = step.pop("output_json")
+    step["output"] = json.loads(output) if output else None
+    step["attempts"] = json.loads(step.pop("attempts_json"))
+    step["valid_first_try"] = bool(step["valid_first_try"])
+    step["valid"] = bool(step["valid"])
+    return step
+
+
+def steps_after(conn: sqlite3.Connection, run_id: str, seq: int) -> list[dict[str, Any]]:
+    rows = conn.execute("SELECT * FROM steps WHERE run_id = ? AND seq > ? ORDER BY seq", (run_id, seq)).fetchall()
+    return [_step(r) for r in rows]
 
 
 def get_ticket(conn: sqlite3.Connection, ticket_id: str) -> dict[str, Any] | None:

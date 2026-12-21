@@ -13,7 +13,7 @@ Full plan, hypotheses and evaluation design: [PROJECT_PLAN.md](PROJECT_PLAN.md).
 | 2 - Baseline + eval harness | done on dev; one test-set run pending after the label read-through |
 | 3 - Multi-agent pipeline | done: triage, retriever, drafter, advisory reviewer; steps logged to SQLite; pauses for a human decision |
 | 4 - Evaluation and failure analysis | not started |
-| 5 - Backend API | health endpoint only |
+| 5 - Backend API | done: tickets, live step events (SSE), human decisions, config, eval summary |
 | 6 - Frontend | not started |
 | 7 - Model comparison and delivery | not started |
 
@@ -57,6 +57,36 @@ python scripts/check_retrieval.py 10   # top-3 passages for 10 dev tickets
 ```
 
 Domain and user: [docs/problem_statement.md](docs/problem_statement.md). Data rules and labelling guide: [data/README.md](data/README.md).
+
+## Using the API
+
+Start the server from `backend/` with `uvicorn app.main:app`. The interactive docs are at http://localhost:8000/docs.
+
+```bash
+# submit a ticket; the pipeline runs in the background
+curl -X POST localhost:8000/api/tickets -H 'Content-Type: application/json' \
+     -d '{"subject": "kettle E1", "body": "my smartkettle shows E1, what does that mean?"}'
+
+# watch each agent finish, then the pause for a human decision
+curl -N localhost:8000/api/runs/<run_id>/events
+
+# approve, edit (with "edited_body") or escalate the draft
+curl -X POST localhost:8000/api/runs/<run_id>/decision -H 'Content-Type: application/json' -d '{"action": "approve"}'
+```
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/tickets` | Create a ticket and queue a run; returns `ticket_id` and `run_id` |
+| GET | `/api/tickets` | List tickets with status, category and urgency |
+| GET | `/api/tickets/{ticket_id}` | Ticket with its latest run, steps, draft, flags and decision |
+| GET | `/api/runs/{run_id}/events` | Server-sent events: `step_finished`, then `awaiting_human`, `run_finished` or `error` |
+| POST | `/api/runs/{run_id}/decision` | `approve`, `edit` or `escalate`; one decision per run |
+| GET | `/api/eval/summary` | Saved evaluation runs and their metrics (`?split=dev` or `test`) |
+| GET | `/api/config` | Current model and pipeline settings |
+| PUT | `/api/config/model` | Switch the chat model until the server restarts |
+| GET | `/api/health` | API and Ollama status |
+
+Runs execute one at a time, because Ollama on a CPU serves one request at a time. The event stream replays finished steps, so it can be opened at any point, and it resumes from `Last-Event-ID` after a reconnect. The browser's `EventSource` reconnects automatically when a stream ends, so close it after the final event.
 
 ## Switching models
 

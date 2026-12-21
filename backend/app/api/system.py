@@ -1,0 +1,103 @@
+import json
+import os
+import sqlite3
+from typing import Annotated, Any
+
+import httpx
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
+
+from app import db
+from app.api.deps import get_conn
+from app.config import get_config, repo_path
+
+router = APIRouter(prefix="/api")
+Conn = Annotated[sqlite3.Connection, Depends(get_conn)]
+PAID_PROVIDERS = {"openai": "OPENAI_API_KEY", "anthropic": "ANTHROPIC_API_KEY"}
+
+
+class ModelIn(BaseModel):
+    chat: str
+
+
+def ollama_models() -> set[str]:
+    base_url = get_config()["model"]["ollama_base_url"]
+    response = httpx.get(f"{base_url}/api/tags", timeout=2)
+    response.raise_for_status()
+    return {m["name"] for m in response.json().get("models", [])}
+
+
+@router.get("/health")
+def health() -> dict[str, str]:
+    try:
+        ollama_models()
+        ollama = "ok"
+    except httpx.HTTPError:
+        ollama = "unreachable"
+    return {"api": "ok", "ollama": ollama, "model": get_config()["model"]["chat"]}
+
+
+def public_config() -> dict[str, Any]:
+    cfg = get_config()
+    return {
+        "model": {k: cfg["model"][k] for k in ("chat", "embedding", "temperature")},
+        "pipeline": cfg["pipeline"],
+        "categories": cfg["categories"],
+    }
+
+
+@router.get("/config")
+def read_config() -> dict[str, Any]:
+    return public_config()
+
+
+def check_model(chat: str) -> None:
+    provider, _, name = chat.partition("/")
+    if not name:
+        raise HTTPException(status_code=400, detail="model must look like provider/name, e.g. ollama_chat/qwen2.5:3b")
+    if provider in ("ollama", "ollama_chat"):
+        try:
+            available = ollama_models()
+        except httpx.HTTPError as exc:
+            raise HTTPException(status_code=503, detail="Ollama is not reachable") from exc
+        if name not in available and f"{name}:latest" not in available:
+            raise HTTPException(status_code=400, detail=f"{name} is not pulled in Ollama; run: ollama pull {name}")
+    elif provider in PAID_PROVIDERS:
+        if not os.getenv(PAID_PROVIDERS[provider]):
+            raise HTTPException(status_code=400, detail=f"{PAID_PROVIDERS[provider]} is not set in .env")
+    else:
+        raise HTTPException(status_code=400, detail=f"unsupported provider {provider!r}")
+
+
+@router.put("/config/model")
+def switch_model(model: ModelIn, conn: Conn) -> dict[str, Any]:
+    chat = model.chat.strip()
+    if db.active_run_count(conn):
+        raise HTTPException(status_code=409, detail="a run is in progress; switch the model when it has finished")
+    check_model(chat)
+    get_config()["model"]["chat"] = chat
+    return public_config()
+
+
+@router.get("/eval/summary")
+def eval_summary(split: Annotated[str | None, Query(pattern="^(dev|test)$")] = None) -> dict[str, list[dict[str, Any]]]:
+    results_dir = repo_path(get_config()["paths"]["eval_results_dir"])
+    runs = []
+    for folder in sorted(results_dir.glob("*/"), reverse=True):
+        meta_path, summary_path = folder / "run.json", folder / "summary.json"
+        if not (meta_path.exists() and summary_path.exists()):
+            continue
+        meta = json.loads(meta_path.read_text())
+        if split and meta.get("split") != split:
+            continue
+        runs.append({
+            "folder": folder.name,
+            "system": meta.get("system"),
+            "split": meta.get("split"),
+            "model": meta.get("model"),
+            "started_at": meta.get("started_at"),
+            "git_commit": meta.get("git_commit"),
+            "git_dirty": meta.get("git_dirty"),
+            "summary": json.loads(summary_path.read_text()),
+        })
+    return {"runs": runs}
