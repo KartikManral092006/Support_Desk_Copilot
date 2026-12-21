@@ -60,16 +60,21 @@ def schema_validity(outputs: list[RunOutput]) -> dict[str, Any]:
     }
 
 
+def clean_chunk_id(chunk_id: str) -> str:
+    return chunk_id.strip("[] ")
+
+
 def citation_metrics(outputs: list[RunOutput], gold_doc_ids: list[list[str]]) -> dict[str, Any]:
     answered = [(o, set(g)) for o, g in zip(outputs, gold_doc_ids) if not o.escalated]
     with_citations = valid = cites_gold = 0
     for output, gold in answered:
         retrieved = {p.chunk_id for p in output.passages}
-        if output.cited_chunk_ids:
+        cited = {clean_chunk_id(c) for c in output.cited_chunk_ids}
+        if cited:
             with_citations += 1
-        if output.cited_chunk_ids and set(output.cited_chunk_ids) <= retrieved:
+        if cited and cited <= retrieved:
             valid += 1
-        if gold and any(c.split("#")[0] in gold for c in output.cited_chunk_ids):
+        if gold and any(c.split("#")[0] in gold for c in cited):
             cites_gold += 1
     answered_with_gold = sum(bool(g) for _, g in answered)
     return {

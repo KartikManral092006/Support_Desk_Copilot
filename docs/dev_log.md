@@ -145,3 +145,22 @@ No further changes should be made to prompts, routing or thresholds on the basis
 Later commits add SQLite logging and the human-approval pause around the pipeline. To log each step as it finishes, the graph is now run with `stream` instead of `invoke`. Prompts, routing and thresholds are unchanged. Re-running T063 through the new code gave the same output from all four agents as the frozen dev run.
 
 The baseline dev run (`20261221-140421`) was scored before the "escalated or flagged" metric existed. It was re-scored from its saved outputs with `run_eval --resume`; no model calls were made, the labels had not changed since they were written, and every existing number in its summary stayed the same. The new metric equals its escalation recall (0.71), since the baseline has no reviewer.
+
+## Citation ids in brackets
+
+The prompts show each passage as `[chunk_id]` and ask the model to copy the id "exactly as it appears in square brackets". The model sometimes copies the brackets too, so `cited_chunk_ids` holds `[refund-timing#0]` instead of `refund-timing#0`. The citation metrics compared ids exactly, so a bracketed id counted as a citation that was not retrieved and as not citing a gold document. In the baseline test run, 9 of the 85 answered replies had a bracketed id.
+
+The metrics now strip brackets and spaces from cited ids before comparing. Prompts are unchanged, and no pipeline step reads the cited ids, so routing is not affected. Every run was re-scored from its saved outputs with `run_eval --resume`, with no model calls. Only the citation numbers changed:
+
+| Run | Citations all retrieved | Cites a gold doc |
+|---|---|---|
+| Baseline, test | 0.8353 → 0.9412 | 0.8310 → 0.9577 |
+| Multi-agent, test | 0.9275 → 1.0 | 0.8333 → 0.9091 |
+| Multi-agent without reviewer, test | 0.9315 → 1.0 | 0.8286 → 0.9000 |
+| Baseline, dev (`20261221-140421`) | 0.9000 → 0.9500 | 0.8333 → 0.8889 |
+
+The other dev runs had no bracketed ids, so their numbers did not change. The no-reviewer dev run `20261221-144743` gained the "escalated or flagged" numbers it was scored without; its existing numbers stayed the same.
+
+The two v1 runs (`20261221-141140`, `20261221-143102`) could not be re-scored. Their outputs use the escalation reason `revision_limit`, which the schema dropped when the reviewer became advisory, so they no longer load. They contain no bracketed ids, so their citation numbers are unaffected.
+
+The ticket page's Sources panel also matches cited ids exactly, so it shows a bracketed citation as "Not cited".

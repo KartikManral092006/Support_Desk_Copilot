@@ -87,6 +87,16 @@ def test_citation_metrics_ignore_escalated_and_catch_invented_ids():
     assert result["cites_a_gold_doc"] == pytest.approx(1 / 3, abs=1e-4)
 
 
+def test_citation_ids_wrapped_in_brackets_count_as_the_passage_they_name():
+    outputs = [
+        output(cited=["[refund-timing#0]"], retrieved=["refund-timing#0"]),
+        output(cited=["[made-up#0]"], retrieved=["refund-timing#0"]),
+    ]
+    result = citation_metrics(outputs, [["refund-timing"], ["refund-timing"]])
+    assert result["all_citations_retrieved"] == pytest.approx(1 / 2, abs=1e-4)
+    assert result["cites_a_gold_doc"] == pytest.approx(1 / 2, abs=1e-4)
+
+
 def test_latency_sums_steps_per_ticket():
     outputs = [output(steps=[step(1000), step(3000)]), output(steps=[step(2000)]), output(steps=[step(10000)])]
     result = latency_and_cost(outputs)

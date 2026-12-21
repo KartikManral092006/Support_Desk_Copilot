@@ -10,6 +10,7 @@ from typing import Any
 
 from app.config import REPO_ROOT, get_config, repo_path
 from app.schemas import RunOutput
+from eval.metrics import clean_chunk_id
 from eval.run_eval import load_tickets, previous_runs, read_outputs
 
 SYSTEMS = ("baseline", "multi_agent", "multi_agent_no_reviewer")
@@ -70,7 +71,7 @@ def quote(text: str) -> str:
 def render_item(item_id: str, ticket: dict[str, Any], output: RunOutput) -> str:
     lines = [f"## {item_id}", "", f"**Ticket:** {ticket['subject']}", "", quote(ticket["body"]), "", "**Reply**", "", quote(clean_reply(output.reply)), "", "**Cited passages**", ""]
     retrieved = {p.chunk_id: p.text for p in output.passages}
-    cited = list(dict.fromkeys(c.strip("[] ") for c in output.cited_chunk_ids))
+    cited = list(dict.fromkeys(clean_chunk_id(c) for c in output.cited_chunk_ids))
     if not cited:
         lines += ["_No citations._", ""]
     for chunk_id in cited:

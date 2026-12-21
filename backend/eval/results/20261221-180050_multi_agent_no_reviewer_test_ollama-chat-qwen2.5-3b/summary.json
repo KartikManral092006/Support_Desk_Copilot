@@ -120,8 +120,8 @@
   "citations": {
     "answered": 73,
     "has_citations": 1.0,
-    "all_citations_retrieved": 0.9315,
-    "cites_a_gold_doc": 0.8286
+    "all_citations_retrieved": 1.0,
+    "cites_a_gold_doc": 0.9
   },
   "schema_validity": {
     "first_try": 1.0,

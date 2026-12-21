@@ -130,8 +130,8 @@
   "citations": {
     "answered": 69,
     "has_citations": 1.0,
-    "all_citations_retrieved": 0.9275,
-    "cites_a_gold_doc": 0.8333
+    "all_citations_retrieved": 1.0,
+    "cites_a_gold_doc": 0.9091
   },
   "schema_validity": {
     "first_try": 1.0,
