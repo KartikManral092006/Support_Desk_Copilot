@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from app.config import REPO_ROOT, get_config, repo_path
+from app.kb.ingest import index_problem
 from app.llm import missing_key, model_problem
 from app.ollama import ollama_problem
 from app.schemas import RunOutput
@@ -198,6 +199,8 @@ def main(argv: list[str] | None = None) -> None:
         if env_var := missing_key(chat):
             sys.exit(f"model {chat!r}: {env_var} is not set in .env")
         if problem := ollama_problem(chat, cfg["model"]["embedding"]):
+            sys.exit(problem)
+        if problem := index_problem():
             sys.exit(problem)
     if metadata.get("git_dirty"):
         print("warning: uncommitted changes; this run may not be reproducible from git_commit")

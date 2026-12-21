@@ -75,6 +75,30 @@ def load_chunks(kb_dir: Path) -> list[Chunk]:
     return chunks
 
 
+def index_problem() -> str | None:
+    cfg = get_config()
+    paths = cfg["paths"]
+    rebuild = "rebuild it with: python -m app.kb.ingest"
+    if not repo_path(paths["chroma_dir"]).exists():
+        return f"no vector index at {paths['chroma_dir']}; {rebuild}"
+    client = get_client()
+    if COLLECTION_NAME not in [c.name for c in client.list_collections()]:
+        return f"no {COLLECTION_NAME} collection in {paths['chroma_dir']}; {rebuild}"
+    collection = client.get_collection(COLLECTION_NAME)
+    built_with = (collection.metadata or {}).get("embedding_model")
+    if built_with != cfg["model"]["embedding"]:
+        return f"the index was built with {built_with or 'an unrecorded embedding model'} but config uses {cfg['model']['embedding']}; {rebuild}"
+    stored = collection.get(include=["documents"])
+    indexed = dict(zip(stored["ids"], stored["documents"]))
+    expected = {c.chunk_id: c.text for c in load_chunks(repo_path(paths["kb_dir"]))}
+    if indexed != expected:
+        changed = sum(1 for k in expected.keys() & indexed.keys() if expected[k] != indexed[k])
+        missing = len(expected.keys() - indexed.keys())
+        extra = len(indexed.keys() - expected.keys())
+        return f"the index does not match {paths['kb_dir']} ({changed} chunks changed, {missing} missing, {extra} extra); {rebuild}"
+    return None
+
+
 def main() -> None:
     cfg = get_config()
     chunks = load_chunks(repo_path(cfg["paths"]["kb_dir"]))

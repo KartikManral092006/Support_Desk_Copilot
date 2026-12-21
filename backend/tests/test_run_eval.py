@@ -100,6 +100,16 @@ def test_missing_embedding_model_is_refused(tmp_path, monkeypatch):
         main(["--system", "baseline"])
 
 
+def test_stale_index_is_refused_before_anything_is_written(tmp_path, monkeypatch):
+    import eval.run_eval as run_eval
+    monkeypatch.setattr(ollama, "ollama_models", lambda: {"qwen2.5:3b", "nomic-embed-text:latest"})
+    monkeypatch.setattr(run_eval, "index_problem", lambda: "the index does not match data/kb; rebuild it")
+    monkeypatch.setitem(get_config()["paths"], "eval_results_dir", str(tmp_path / "results"))
+    with pytest.raises(SystemExit, match="the index does not match"):
+        main(["--system", "baseline"])
+    assert not (tmp_path / "results").exists()
+
+
 def test_rescoring_a_finished_paid_run_does_not_need_the_key(tmp_path, monkeypatch):
     import eval.run_eval as run_eval
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
