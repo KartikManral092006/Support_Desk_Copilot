@@ -121,6 +121,40 @@ def review_metrics(outputs: list[RunOutput]) -> dict[str, Any] | None:
     }
 
 
+def outcome(output: RunOutput) -> str:
+    if output.escalated:
+        return "escalated"
+    return "flagged" if output.flagged_claims else "answered"
+
+
+def ticket_outcomes(tickets: list[dict[str, Any]], outputs: list[RunOutput]) -> list[dict[str, Any]]:
+    by_id = {o.ticket_id: o for o in outputs}
+    rows = []
+    for t in tickets:
+        o = by_id.get(t["id"])
+        if o is None:
+            continue
+        retrieved = {p.doc_id for p in o.passages}
+        rows.append({
+            "id": t["id"],
+            "subject": t["subject"],
+            "type": t.get("type"),
+            "note": t.get("note"),
+            "gold_category": t["category"],
+            "category": o.category,
+            "gold_urgency": t["urgency"],
+            "urgency": o.urgency,
+            "should_escalate": t["should_escalate"],
+            "outcome": outcome(o),
+            "escalation_reason": o.escalation_reason,
+            "flags": len(o.flagged_claims),
+            "searched": bool(o.passages),
+            "retrieval_hit": bool(set(t["gold_doc_ids"]) & retrieved) if t["gold_doc_ids"] else None,
+            "latency_ms": sum(s.latency_ms for s in o.steps),
+        })
+    return rows
+
+
 def summarize(tickets: list[dict[str, Any]], outputs: list[RunOutput]) -> dict[str, Any]:
     by_id = {o.ticket_id: o for o in outputs}
     missing = [t["id"] for t in tickets if t["id"] not in by_id]
@@ -136,7 +170,7 @@ def summarize(tickets: list[dict[str, Any]], outputs: list[RunOutput]) -> dict[s
         "retrieval": retrieval_hit_rate(gold_docs, [[p.doc_id for p in o.passages] for o in paired]),
         "escalation": escalation_metrics([t["should_escalate"] for t in tickets], escalated),
         "needs_attention": escalation_metrics(
-            [t["should_escalate"] for t in tickets], [o.escalated or bool(o.flagged_claims) for o in paired]
+            [t["should_escalate"] for t in tickets], [outcome(o) != "answered" for o in paired]
         ),
         "review": review_metrics(paired),
         "escalation_by_type": escalation_rate_by_type([t.get("type", "unknown") for t in tickets], escalated),

@@ -11,6 +11,7 @@ from eval.metrics import (
     review_metrics,
     schema_validity,
     summarize,
+    ticket_outcomes,
     urgency_accuracy,
 )
 
@@ -146,3 +147,25 @@ def test_needs_attention_counts_flagged_drafts():
     result = summarize(tickets, [flagged, clean])
     assert result["escalation"]["tp"] == 0
     assert result["needs_attention"]["tp"] == 1 and result["needs_attention"]["tn"] == 1
+
+
+def test_ticket_outcomes_match_the_summary_definitions():
+    tickets = [
+        {"id": "T1", "subject": "a", "category": "billing", "urgency": "low", "gold_doc_ids": ["a"], "should_escalate": False, "type": "answerable"},
+        {"id": "T2", "subject": "b", "category": "other", "urgency": "high", "gold_doc_ids": ["b"], "should_escalate": True, "type": "unanswerable"},
+        {"id": "T3", "subject": "c", "category": "returns", "urgency": "low", "gold_doc_ids": [], "should_escalate": True, "type": "hard"},
+    ]
+    answered = output("T1", retrieved=["a#0"], cited=["a#0"])
+    escalated = output("T2", escalated=True, category="billing")
+    flagged = output("T3", category="returns", retrieved=["x#0"])
+    flagged.flagged_claims = ["made up"]
+    rows = {r["id"]: r for r in ticket_outcomes(tickets, [flagged, answered, escalated])}
+    assert [r["id"] for r in ticket_outcomes(tickets, [flagged, answered, escalated])] == ["T1", "T2", "T3"]
+    assert (rows["T1"]["outcome"], rows["T2"]["outcome"], rows["T3"]["outcome"]) == ("answered", "escalated", "flagged")
+    assert rows["T1"]["retrieval_hit"] is True and rows["T1"]["searched"] is True
+    assert rows["T2"]["retrieval_hit"] is False and rows["T2"]["searched"] is False
+    assert rows["T3"]["retrieval_hit"] is None and rows["T3"]["flags"] == 1
+    assert rows["T2"]["gold_category"] == "other" and rows["T2"]["category"] == "billing"
+    summary = summarize(tickets, [flagged, answered, escalated])
+    attention = sum(r["outcome"] != "answered" and r["should_escalate"] for r in rows.values())
+    assert summary["needs_attention"]["tp"] == attention == 2

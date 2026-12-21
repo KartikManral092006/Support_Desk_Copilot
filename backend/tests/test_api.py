@@ -190,3 +190,33 @@ def test_eval_summary_lists_finished_runs(client, monkeypatch, tmp_path):
     assert [r["split"] for r in runs] == ["test", "dev"]
     assert client.get("/api/eval/summary?split=test").json()["runs"][0]["summary"] == {"n_tickets": 1}
     assert client.get("/api/eval/summary?split=train").status_code == 422
+
+
+def test_eval_run_tickets_joins_outputs_with_gold_labels(client, monkeypatch, tmp_path):
+    from app.schemas import RunOutput
+    results = tmp_path / "results"
+    run = results / "20260101-000000_multi_agent_dev_m"
+    run.mkdir(parents=True)
+    run.joinpath("run.json").write_text(json.dumps({"system": "multi_agent", "split": "dev", "ticket_ids": ["T1", "T2"]}))
+    outputs = [
+        RunOutput(ticket_id="T1", system="multi_agent", model="m", category="returns", urgency="low", escalated=False,
+                  escalation_reason=None, reply="r", cited_chunk_ids=[], passages=[], steps=[], flagged_claims=["x"]),
+        RunOutput(ticket_id="T2", system="multi_agent", model="m", category="billing", urgency="high", escalated=True,
+                  escalation_reason="triage", reply="", cited_chunk_ids=[], passages=[], steps=[]),
+    ]
+    run.joinpath("outputs.jsonl").write_text("".join(o.model_dump_json() + "\n" for o in outputs))
+    gold = tmp_path / "tickets_dev.jsonl"
+    gold.write_text("".join(json.dumps(t) + "\n" for t in [
+        {"id": "T1", "subject": "a", "category": "returns", "urgency": "low", "gold_doc_ids": [], "should_escalate": True},
+        {"id": "T2", "subject": "b", "category": "billing", "urgency": "high", "gold_doc_ids": [], "should_escalate": True},
+        {"id": "T3", "subject": "c", "category": "other", "urgency": "low", "gold_doc_ids": [], "should_escalate": False},
+    ]))
+    monkeypatch.setitem(get_config()["paths"], "eval_results_dir", str(results))
+    monkeypatch.setitem(get_config()["paths"], "tickets_dev", str(gold))
+
+    body = client.get("/api/eval/runs/20260101-000000_multi_agent_dev_m/tickets").json()
+    assert body["system"] == "multi_agent" and body["split"] == "dev"
+    assert [(t["id"], t["outcome"]) for t in body["tickets"]] == [("T1", "flagged"), ("T2", "escalated")]
+    assert body["tickets"][1]["escalation_reason"] == "triage"
+    for bad in ["20260101-000000_nope", "..", "notarun", "20260101-000000_multi_agent_dev_m%2F..%2F.."]:
+        assert client.get(f"/api/eval/runs/{bad}/tickets").status_code == 404

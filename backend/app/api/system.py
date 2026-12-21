@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import sqlite3
 from typing import Annotated, Any
 
@@ -10,10 +11,13 @@ from pydantic import BaseModel
 from app import db
 from app.api.deps import get_conn
 from app.config import get_config, repo_path
+from eval.metrics import ticket_outcomes
+from eval.run_eval import load_tickets, read_outputs
 
 router = APIRouter(prefix="/api")
 Conn = Annotated[sqlite3.Connection, Depends(get_conn)]
 PAID_PROVIDERS = {"openai": "OPENAI_API_KEY", "anthropic": "ANTHROPIC_API_KEY"}
+RUN_FOLDER = re.compile(r"\d{8}-\d{6}_[A-Za-z0-9._-]+")
 
 
 class ModelIn(BaseModel):
@@ -79,9 +83,13 @@ def switch_model(model: ModelIn, conn: Conn) -> dict[str, Any]:
     return public_config()
 
 
+def eval_results_dir():
+    return repo_path(get_config()["paths"]["eval_results_dir"]).resolve()
+
+
 @router.get("/eval/summary")
 def eval_summary(split: Annotated[str | None, Query(pattern="^(dev|test)$")] = None) -> dict[str, list[dict[str, Any]]]:
-    results_dir = repo_path(get_config()["paths"]["eval_results_dir"])
+    results_dir = eval_results_dir()
     runs = []
     for folder in sorted(results_dir.glob("*/"), reverse=True):
         meta_path, summary_path = folder / "run.json", folder / "summary.json"
@@ -101,3 +109,17 @@ def eval_summary(split: Annotated[str | None, Query(pattern="^(dev|test)$")] = N
             "summary": json.loads(summary_path.read_text()),
         })
     return {"runs": runs}
+
+
+@router.get("/eval/runs/{folder}/tickets")
+def eval_run_tickets(folder: str) -> dict[str, Any]:
+    results_dir = eval_results_dir()
+    run_dir = (results_dir / folder).resolve()
+    if not RUN_FOLDER.fullmatch(folder) or run_dir.parent != results_dir or not (run_dir / "run.json").exists():
+        raise HTTPException(status_code=404, detail=f"no evaluation run named {folder}")
+    meta = json.loads((run_dir / "run.json").read_text())
+    tickets = load_tickets(meta["split"])
+    wanted = set(meta.get("ticket_ids") or [t["id"] for t in tickets])
+    outputs = read_outputs(run_dir / "outputs.jsonl")
+    rows = ticket_outcomes([t for t in tickets if t["id"] in wanted], outputs)
+    return {"folder": folder, "system": meta.get("system"), "split": meta.get("split"), "tickets": rows}
