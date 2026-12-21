@@ -1,11 +1,12 @@
 import json
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
 from app import db
 from app.api import system
-from app.config import get_config
+from app.config import get_config, read_config_file
 from app.main import create_app
 from app.schemas import RetrievedPassage
 from tests.fakes import ScriptedModel
@@ -152,6 +153,37 @@ def test_switch_model(client, monkeypatch):
     response = client.put("/api/config/model", json={"chat": "ollama_chat/qwen2.5:7b"})
     assert response.status_code == 200 and response.json()["model"]["chat"] == "ollama_chat/qwen2.5:7b"
     assert get_config()["model"]["chat"] == "ollama_chat/qwen2.5:7b"
+    assert response.json()["model"]["default_chat"] == read_config_file()["model"]["chat"]
+
+
+TAGS = [
+    {"name": "qwen2.5:3b", "size": 1929912432, "details": {"family": "qwen2", "parameter_size": "3.1B", "quantization_level": "Q4_K_M"}},
+    {"name": "nomic-embed-text:latest", "size": 274302450, "details": {"family": "nomic-bert", "parameter_size": "137M"}},
+    {"name": "mxbai-embed-large:latest", "size": 1, "details": {"family": "bert"}},
+]
+
+
+def test_available_models_hides_embedding_models_and_never_returns_keys(client, monkeypatch):
+    monkeypatch.setattr(system, "ollama_model_details", lambda: TAGS)
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-secret-value")
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    response = client.get("/api/config/models")
+    body = response.json()
+    assert body["ollama"]["reachable"] is True
+    assert [m["chat"] for m in body["ollama"]["models"]] == ["ollama_chat/qwen2.5:3b"]
+    assert body["ollama"]["models"][0]["parameter_size"] == "3.1B"
+    keys = {p["provider"]: p["key_set"] for p in body["providers"]}
+    assert keys == {"openai": True, "anthropic": False}
+    assert "sk-test-secret-value" not in response.text
+
+
+def test_available_models_when_ollama_is_down(client, monkeypatch):
+    def down():
+        raise httpx.ConnectError("refused")
+
+    monkeypatch.setattr(system, "ollama_model_details", down)
+    body = client.get("/api/config/models").json()
+    assert body["ollama"] == {"reachable": False, "models": []}
 
 
 @pytest.mark.parametrize("chat, code", [

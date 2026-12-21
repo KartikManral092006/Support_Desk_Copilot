@@ -10,7 +10,7 @@ from pydantic import BaseModel
 
 from app import db
 from app.api.deps import get_conn
-from app.config import get_config, repo_path
+from app.config import get_config, read_config_file, repo_path
 from eval.metrics import ticket_outcomes
 from eval.run_eval import load_tickets, read_outputs
 
@@ -24,11 +24,21 @@ class ModelIn(BaseModel):
     chat: str
 
 
-def ollama_models() -> set[str]:
+def ollama_model_details() -> list[dict[str, Any]]:
     base_url = get_config()["model"]["ollama_base_url"]
     response = httpx.get(f"{base_url}/api/tags", timeout=2)
     response.raise_for_status()
-    return {m["name"] for m in response.json().get("models", [])}
+    return response.json().get("models", [])
+
+
+def ollama_models() -> set[str]:
+    return {m["name"] for m in ollama_model_details()}
+
+
+def is_chat_model(model: dict[str, Any], embedding: str) -> bool:
+    name = model["name"]
+    family = (model.get("details") or {}).get("family") or ""
+    return "embed" not in name and not family.endswith("bert") and name.split(":")[0] != embedding.split(":")[0]
 
 
 @router.get("/health")
@@ -44,7 +54,10 @@ def health() -> dict[str, str]:
 def public_config() -> dict[str, Any]:
     cfg = get_config()
     return {
-        "model": {k: cfg["model"][k] for k in ("chat", "embedding", "temperature")},
+        "model": {
+            **{k: cfg["model"][k] for k in ("chat", "embedding", "temperature")},
+            "default_chat": read_config_file()["model"]["chat"],
+        },
         "pipeline": cfg["pipeline"],
         "categories": cfg["categories"],
     }
@@ -53,6 +66,30 @@ def public_config() -> dict[str, Any]:
 @router.get("/config")
 def read_config() -> dict[str, Any]:
     return public_config()
+
+
+@router.get("/config/models")
+def available_models() -> dict[str, Any]:
+    embedding = get_config()["model"]["embedding"]
+    try:
+        local = [
+            {
+                "chat": f"ollama_chat/{m['name']}",
+                "name": m["name"],
+                "parameter_size": (m.get("details") or {}).get("parameter_size"),
+                "quantization": (m.get("details") or {}).get("quantization_level"),
+                "size_bytes": m.get("size"),
+            }
+            for m in ollama_model_details()
+            if is_chat_model(m, embedding)
+        ]
+        reachable = True
+    except httpx.HTTPError:
+        local, reachable = [], False
+    providers = [
+        {"provider": provider, "env_var": var, "key_set": bool(os.getenv(var))} for provider, var in PAID_PROVIDERS.items()
+    ]
+    return {"ollama": {"reachable": reachable, "models": sorted(local, key=lambda m: m["name"])}, "providers": providers}
 
 
 def check_model(chat: str) -> None:

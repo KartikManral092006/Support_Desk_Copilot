@@ -13,11 +13,15 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(REPO_ROOT / ".env")
 
 
-@lru_cache
-def get_config() -> dict[str, Any]:
+def read_config_file() -> dict[str, Any]:
     path = Path(os.getenv("COPILOT_CONFIG", REPO_ROOT / "config.yaml"))
     with path.open() as f:
         return yaml.safe_load(f)
+
+
+@lru_cache
+def get_config() -> dict[str, Any]:
+    return read_config_file()
 
 
 def repo_path(relative: str) -> Path:
