@@ -1,6 +1,7 @@
 import { MotionConfig } from 'motion/react'
-import { Link, Route, Routes } from 'react-router'
+import { Link, NavLink, Route, Routes, useLocation } from 'react-router'
 import { HealthStatus } from '@/components/HealthStatus'
+import { EvaluationRoute } from '@/pages/Evaluation'
 import { Inbox } from '@/pages/Inbox'
 import { TicketRoute } from '@/pages/TicketDetail'
 
@@ -16,6 +17,7 @@ function NotFound() {
 }
 
 export default function App() {
+  const { pathname } = useLocation()
   return (
     <MotionConfig reducedMotion="user">
       <a
@@ -26,10 +28,31 @@ export default function App() {
       </a>
       <header className="border-b bg-sheet">
         <div className="mx-auto flex w-full max-w-[90rem] flex-wrap items-center justify-between gap-x-8 gap-y-2 px-5 py-3 md:px-8">
-          <Link to="/" className="flex items-baseline gap-2.5">
-            <span className="font-serif text-xl font-semibold tracking-tight text-fern-deep">Fernleaf</span>
-            <span className="text-ink-soft">Support desk</span>
-          </Link>
+          <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2">
+            <Link to="/" className="flex items-baseline gap-2.5">
+              <span className="font-serif text-xl font-semibold tracking-tight text-fern-deep">Fernleaf</span>
+              <span className="text-ink-soft">Support desk</span>
+            </Link>
+            <nav aria-label="Main" className="flex gap-5 text-sm">
+              {[
+                ['/', 'Inbox'],
+                ['/evaluation', 'Evaluation'],
+              ].map(([to, label]) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  end={to === '/'}
+                  className={({ isActive }) =>
+                    isActive || (to === '/' && pathname.startsWith('/tickets/'))
+                      ? 'font-semibold text-ink underline decoration-fern decoration-2 underline-offset-[6px]'
+                      : 'text-ink-soft hover:text-ink'
+                  }
+                >
+                  {label}
+                </NavLink>
+              ))}
+            </nav>
+          </div>
           <HealthStatus />
         </div>
       </header>
@@ -37,6 +60,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Inbox />} />
           <Route path="/tickets/:id" element={<TicketRoute />} />
+          <Route path="/evaluation" element={<EvaluationRoute />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>

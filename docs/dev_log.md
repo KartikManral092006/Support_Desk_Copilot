@@ -143,3 +143,5 @@ The pipeline is frozen at commit `62f373a`. Before any test-set run:
 No further changes should be made to prompts, routing or thresholds on the basis of test-set results.
 
 Later commits add SQLite logging and the human-approval pause around the pipeline. To log each step as it finishes, the graph is now run with `stream` instead of `invoke`. Prompts, routing and thresholds are unchanged. Re-running T063 through the new code gave the same output from all four agents as the frozen dev run.
+
+The baseline dev run (`20261221-140421`) was scored before the "escalated or flagged" metric existed. It was re-scored from its saved outputs with `run_eval --resume`; no model calls were made, the labels had not changed since they were written, and every existing number in its summary stayed the same. The new metric equals its escalation recall (0.71), since the baseline has no reviewer.

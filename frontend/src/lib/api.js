@@ -30,6 +30,8 @@ export const api = {
   getTicket: (id) => request(`/api/tickets/${encodeURIComponent(id)}`),
   createTicket: (subject, body) =>
     request('/api/tickets', { method: 'POST', body: JSON.stringify({ subject, body }) }),
+  evalRuns: (split) => request(`/api/eval/summary?split=${encodeURIComponent(split)}`).then((r) => r.runs),
+  evalTickets: (folder) => request(`/api/eval/runs/${encodeURIComponent(folder)}/tickets`).then((r) => r.tickets),
   decide: (runId, action, editedBody) =>
     request(`/api/runs/${encodeURIComponent(runId)}/decision`, {
       method: 'POST',

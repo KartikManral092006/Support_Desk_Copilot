@@ -15,6 +15,16 @@ Start the API first (`uvicorn app.main:app` from `backend/`).
 
 - `/` inbox: tickets filtered by status, and a form to add a new ticket.
 - `/tickets/:id` review: customer message, agent steps (live while the run is going), draft with flagged claims marked, sources, and the approve / edit / escalate decision.
+- `/evaluation` dashboard: saved evaluation runs compared side by side, per split.
+
+## Charts
+
+The evaluation charts are plain HTML and SVG, not a chart library. There are three forms: bars on one shared scale per metric, a heatmap built as an HTML table, and one dot per ticket. Each is small, and building them directly keeps them accessible as tables and on the same tokens as the rest of the app.
+
+- Bars: every system in fern, with rows named directly, so no colour key is needed. Shares sit on a 0-100% track; times and tokens are scaled to the largest value.
+- Confusion heatmap: one-hue fern ramp `#93B59D` to `#214D32`, checked with an ordinal-ramp validator (monotone lightness, steps at least 0.06 apart, light end at least 2:1 on white). Counts use ink on the two light steps and white on the three dark ones, all at least 4.5:1.
+- Ticket outcomes: one dot per ticket. Routed correctly is a hollow ring, flagged is ochre, routed wrongly is oxblood. Ochre and oxblood pass the colour-vision checks as a pair; the ring's shape, the cell position and the row and column labels carry the meaning as well, so colour is never the only cue.
+- Every chart has a table equivalent on the same page (the ticket-by-ticket table and the all-numbers table).
 
 ## Stack
 
