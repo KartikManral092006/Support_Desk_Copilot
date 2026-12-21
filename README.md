@@ -21,6 +21,64 @@ Design changes made on the dev set, with evidence: [docs/dev_log.md](docs/dev_lo
 
 Note from the dev set: top-1 retrieval scores for unanswerable tickets (0.66-0.76) overlap answerable ones (0.60-0.84), so `min_retrieval_score` alone cannot catch out-of-scope tickets.
 
+## Architecture
+
+```mermaid
+flowchart TD
+    UI["React app<br/>inbox, ticket review, evaluation, settings"]
+    subgraph backend ["Backend"]
+        API["FastAPI<br/>tickets, live steps, decisions, results"]
+        P["LangGraph pipeline<br/>triage, retriever, drafter, reviewer"]
+    end
+    subgraph storage ["Storage"]
+        DB[("SQLite<br/>tickets, steps, drafts, decisions")]
+        RES[("eval/results<br/>saved evaluation runs")]
+        VS[("Chroma<br/>help-article chunks")]
+        KB["data/kb<br/>28 help articles"]
+    end
+    subgraph models ["Models"]
+        LLM["LiteLLM"]
+        OL["Ollama, local<br/>qwen2.5:3b<br/>nomic-embed-text"]
+        PAID["OpenAI or Anthropic<br/>optional"]
+    end
+    UI -->|"REST and SSE"| API
+    API --> P
+    API -->|"tickets, decisions"| DB
+    API -->|"reads runs"| RES
+    P -->|"every step"| DB
+    P -->|"search"| VS
+    KB -->|"ingest"| VS
+    P --> LLM
+    P -->|"query embedding"| OL
+    LLM --> OL
+    LLM -.-> PAID
+```
+
+The web app sends tickets and decisions over REST and follows each agent's progress through server-sent events. Every step the pipeline takes is logged to SQLite, so the ticket page can show what each agent saw and returned. Chat calls go through LiteLLM, so changing `model.chat` in `config.yaml` is enough to move from local Ollama to a paid API; query embeddings go straight to Ollama.
+
+The evaluation runner (`backend/eval/run_eval.py`) calls the same pipeline directly, without the API, and saves each run to `backend/eval/results/`. The API reads those folders for the Evaluation page.
+
+### Pipeline
+
+```mermaid
+flowchart TD
+    T["New ticket"] --> TR["Triage<br/>category, urgency, needs_human"]
+    TR -->|"needs_human"| E
+    TR --> R["Retriever<br/>writes a search query,<br/>takes the top 3 passages"]
+    R -->|"no passage scores 0.35 or more"| E
+    R --> D["Drafter<br/>answerable, reply, citations"]
+    D -->|"not answerable"| E
+    D --> RV["Reviewer, advisory<br/>flags claims the passages<br/>do not support"]
+    RV -->|"verdict: escalate"| E
+    RV --> H["Human review<br/>approve, edit or escalate<br/>the draft and its flags"]
+    E["Escalated<br/>holding reply;<br/>a person writes the answer"]
+```
+
+- If an agent's output still fails validation after one retry, the ticket is escalated.
+- The reviewer does not rewrite the draft. It flags claims for the human, and escalates only when no passage answers the customer's main question or an escalation rule applies.
+- `multi_agent_no_reviewer` is the same pipeline with the reviewer switched off: drafts go straight to human review.
+- The baseline is a single prompt. It searches with the raw ticket text, then one call returns the category, urgency, reply, citations and an escalate flag.
+
 ## Results (test set)
 
 Each system was run once on the 120 held-out test tickets: local `qwen2.5:3b` through Ollama, temperature 0, clean tree. The code is commit `895efbd`; the two later run commits only add result files. Intervals are 95% Wilson intervals.
