@@ -56,6 +56,14 @@ def client(tmp_path):
         yield c
 
 
+def test_server_will_not_start_with_an_unsupported_model_in_config(tmp_path, monkeypatch):
+    monkeypatch.setitem(get_config()["model"], "chat", "ollama/qwen2.5:3b")
+    with pytest.raises(RuntimeError, match="use ollama_chat/qwen2.5:3b"):
+        with make_client(tmp_path, answered()):
+            pass
+    assert not (tmp_path / "copilot.db").exists()
+
+
 def test_submit_returns_ids_and_ticket_ends_awaiting_human(client):
     response = client.post("/api/tickets", json=TICKET)
     assert response.status_code == 202

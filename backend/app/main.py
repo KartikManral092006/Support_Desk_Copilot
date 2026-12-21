@@ -9,7 +9,7 @@ from app import db
 from app.agents.retriever import SearchFn
 from app.api import system, tickets
 from app.config import get_config, repo_path
-from app.llm import CompletionFn
+from app.llm import CompletionFn, model_problem
 from app.service import execute_run
 
 log = logging.getLogger("copilot")
@@ -42,6 +42,10 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        chat = get_config()["model"]["chat"]
+        problem = model_problem(chat)
+        if problem:
+            raise RuntimeError(f"model.chat {chat!r} in config: {problem}")
         conn = db.connect(path)
         interrupted = db.mark_interrupted(conn)
         conn.close()
