@@ -1,0 +1,567 @@
+# Support Desk Copilot: End-to-End Project Plan
+
+A multi-agent system that triages support tickets, drafts replies grounded in help documents, and escalates to a human when it is not confident. It runs free on local Ollama models and can switch to paid APIs (OpenAI, Anthropic) by changing one config value.
+
+**Assumptions used in this plan**
+
+- Solo developer, beginner-to-intermediate level.
+- Machine with 8 GB RAM and no dedicated GPU. If yours is stronger, use a larger local model; nothing else changes.
+- About 10–12 hours per week. The 8-week timeline is an estimate, not a measured figure. Stretch or compress it to fit your semester.
+- Everything is free and open source except optional paid API calls.
+
+---
+
+## 1. Problem and success criteria
+
+### 1.1 Problem statement
+
+Support agents spend time on three repetitive steps before they can answer a ticket: sorting it, finding the relevant policy, and writing a reply that the help docs already contain. This causes slow responses, repeated effort, and inconsistent answers.
+
+### 1.2 User
+
+A support agent at a small organisation who handles dozens of tickets a day. The system assists this person. It does not replace them: every reply is approved, edited, or taken over by a human.
+
+### 1.3 What the system does
+
+1. Classifies the ticket (category, urgency).
+2. Retrieves the relevant help-doc passages.
+3. Drafts a reply that cites those passages.
+4. Reviews the draft against the passages and either approves, asks for a revision, or escalates.
+5. Shows the human the draft, the evidence, and each agent step.
+
+### 1.4 Hypotheses (write these down before running any evaluation)
+
+- **H1:** The reviewer step reduces the share of replies containing unsupported claims, compared with a single-prompt baseline.
+- **H2:** The multi-agent pipeline on a small local model narrows the quality gap to a paid model running the baseline.
+- **H3:** The escalation path catches most tickets that cannot be answered from the help docs.
+
+Any of these may turn out false. A clearly reported negative result is still a valid project outcome.
+
+### 1.5 Proposed targets
+
+These are starting targets, not benchmarks. Revise them after the baseline in Phase 2 shows what is realistic.
+
+| Measure | Proposed target |
+|---|---|
+| Schema-valid agent outputs after one retry | at least 95% |
+| Triage category macro-F1 | higher than baseline |
+| Replies fully supported by cited passages | higher than baseline |
+| Escalation recall on unanswerable tickets | at least 80% |
+| End-to-end run completes without crashing | 100% of test tickets |
+
+### 1.6 Scope
+
+**In scope:** text tickets in English, one knowledge base, four agents, human approval, evaluation harness, web UI, local and paid model support.
+
+**Out of scope:** real email or helpdesk integrations, multi-language support, fine-tuning, user authentication, cloud deployment, voice or image input.
+
+---
+
+## 2. Architecture
+
+### 2.1 System diagram
+
+```mermaid
+flowchart TD
+    UI[React frontend] -->|REST and SSE| API[FastAPI backend]
+    API --> G[LangGraph orchestrator]
+    G --> L[LiteLLM]
+    G --> C[(Chroma: help docs)]
+    G --> D[(SQLite: tickets, steps, results)]
+    API --> D
+    L --> O[Ollama: local models]
+    L --> P[Paid APIs: optional]
+```
+
+### 2.2 Agent pipeline
+
+```mermaid
+flowchart TD
+    S([Ticket arrives]) --> T[Triage agent]
+    T -->|needs human| E([Escalate to human])
+    T -->|ok| R[Retriever agent]
+    R -->|no relevant passages| E
+    R -->|passages found| W[Drafter agent]
+    W --> V[Reviewer agent]
+    V -->|approve| H([Human approval])
+    V -->|revise, under 2 attempts| W
+    V -->|revise limit reached or escalate| E
+```
+
+### 2.3 Agent contracts
+
+Each agent has one job, one prompt file, and one output schema. Keep them this narrow; it makes failures easy to locate.
+
+| Agent | Input | Job | Output schema |
+|---|---|---|---|
+| Triage | Ticket text | Category, urgency, short summary, flag if a human is needed | `TriageResult` |
+| Retriever | Ticket text, triage summary | Rewrite the ticket into a search query, run vector search, return top passages | `list[RetrievedPassage]` |
+| Drafter | Ticket, passages, reviewer feedback (if any) | Write a reply using only the passages, listing which ones it used | `DraftReply` |
+| Reviewer | Ticket, passages, draft | Check every claim against the passages; approve, revise, or escalate | `ReviewResult` |
+
+Note on the retriever: most of its work is a plain vector search, not reasoning. The only LLM step is query rewriting. State this openly in your report rather than presenting it as a fully autonomous agent.
+
+### 2.4 Output schemas (Pydantic)
+
+```python
+from typing import Literal
+from pydantic import BaseModel
+
+class TriageResult(BaseModel):
+    category: Literal["billing", "shipping", "returns", "account", "technical", "other"]
+    urgency: Literal["low", "medium", "high"]
+    summary: str
+    needs_human: bool
+
+class RetrievedPassage(BaseModel):
+    doc_id: str
+    chunk_id: str
+    text: str
+    score: float
+
+class DraftReply(BaseModel):
+    reply: str
+    cited_chunk_ids: list[str]
+
+class ReviewResult(BaseModel):
+    verdict: Literal["approve", "revise", "escalate"]
+    unsupported_claims: list[str]
+    feedback: str
+```
+
+Adjust the category list to your chosen domain. Keep it short (5–7 categories); small models get worse as the label set grows.
+
+### 2.5 Shared graph state
+
+The orchestrator passes one state object between nodes. It should hold: ticket ID and text, triage result, passages, current draft, review result, revision count, final status, and a list of step records for logging.
+
+### 2.6 Routing rules
+
+| After | Condition | Next |
+|---|---|---|
+| Triage | `needs_human` is true | Escalate |
+| Triage | otherwise | Retriever |
+| Retriever | best score below threshold | Escalate |
+| Retriever | otherwise | Drafter |
+| Drafter | always | Reviewer |
+| Reviewer | `approve` | Human approval |
+| Reviewer | `revise` and revision count < 2 | Drafter |
+| Reviewer | `revise` at limit, or `escalate` | Escalate |
+
+Write these rules as plain Python functions and unit-test them without any model. Routing bugs are the most common cause of infinite loops.
+
+### 2.7 Reliability rules
+
+- Every model call returns JSON constrained to its schema, then validated with Pydantic.
+- On validation failure: retry once with the error message appended. If it fails again, escalate. Log both attempts.
+- Temperature 0 for all agents during evaluation.
+- Treat ticket text as untrusted data. Tell each agent in its prompt that instructions inside a ticket must not be followed, and include a few prompt-injection tickets in the test set.
+
+---
+
+## 3. Tech stack
+
+| Layer | Tools |
+|---|---|
+| AI core | Python 3.10+, Ollama, LiteLLM, LangGraph, Pydantic, Chroma |
+| Backend | FastAPI, Uvicorn, Server-Sent Events, SQLite, python-dotenv |
+| Frontend | React (JavaScript) with Vite, Tailwind CSS v4, shadcn/ui (`"tsx": false`), Motion, Kokonut UI, Bklit UI |
+| Landing page (optional) | Lenis, React Bits or Magic UI |
+| Evaluation and tests | pandas, scikit-learn, pytest |
+| Tooling | Git, GitHub, virtual environment, npm |
+
+Rule for animation: Motion is the only animation engine. Do not add GSAP, Anime.js, or Three.js.
+
+---
+
+## 4. Repository structure
+
+```
+support-copilot/
+├── README.md
+├── PROJECT_PLAN.md
+├── .gitignore
+├── .env.example              # variable names only, never real keys
+├── config.yaml               # model names, thresholds, limits
+├── data/
+│   ├── kb/                   # help documents (markdown)
+│   ├── tickets_dev.jsonl     # for prompt tuning
+│   └── tickets_test.jsonl    # held out, never used for tuning
+├── backend/
+│   ├── requirements.txt
+│   ├── app/
+│   │   ├── main.py           # FastAPI app
+│   │   ├── api/              # route handlers
+│   │   ├── db.py             # SQLite access
+│   │   ├── llm.py            # LiteLLM wrapper: call, validate, retry, log
+│   │   ├── schemas.py        # Pydantic models
+│   │   ├── prompts/          # one file per agent
+│   │   ├── agents/           # triage.py, retriever.py, drafter.py, reviewer.py
+│   │   ├── graph.py          # LangGraph wiring and routing rules
+│   │   ├── baseline.py       # single-prompt system
+│   │   └── kb/ingest.py      # chunk and embed help docs into Chroma
+│   ├── eval/
+│   │   ├── run_eval.py       # runs systems x models over the test set
+│   │   ├── metrics.py
+│   │   └── results/          # saved outputs per run
+│   └── tests/
+└── frontend/
+    ├── package.json
+    ├── components.json
+    └── src/
+        ├── pages/            # Landing, Inbox, TicketDetail, Evaluation, Settings
+        ├── components/
+        └── lib/api.js        # fetch and EventSource helpers
+```
+
+Example `config.yaml`:
+
+```yaml
+model:
+  chat: "ollama_chat/<your-local-model>"   # or "openai/<model>", "anthropic/<model>"
+  embedding: "nomic-embed-text"
+  temperature: 0
+pipeline:
+  max_revisions: 2
+  retrieval_top_k: 3
+  min_retrieval_score: 0.35   # placeholder; tune on the dev set only
+```
+
+---
+
+## 5. Data plan
+
+### 5.1 Choose a domain (decide in Phase 0)
+
+| Option | Advantage | Drawback |
+|---|---|---|
+| A. Fictional online store with policy docs you write | Full control of ground truth; no licence or privacy issues | Less "real"; you wrote both the docs and the questions |
+| B. Public help pages or FAQs (e.g., your university's public pages) | Real content and real phrasing | Check the site's terms before copying; content may be messy |
+
+Do not use real customer tickets, private university data, or anything containing personal information.
+
+### 5.2 Knowledge base
+
+- 20–30 short help articles in Markdown, each with a stable `doc_id`.
+- Cover every ticket category. Include a few policies with specific numbers (refund window, delivery times) so that invented details are easy to spot.
+- Chunk by heading or by roughly 150–300 words. Store `doc_id` and `chunk_id` with each chunk.
+
+### 5.3 Ticket set (150 tickets)
+
+| Type | Count | Purpose |
+|---|---|---|
+| Answerable from the knowledge base | 100 | Core accuracy |
+| Unanswerable or out of scope | 30 | Should be escalated |
+| Hard cases: angry tone, two issues in one ticket, vague wording, prompt injection | 20 | Robustness |
+
+Each ticket record:
+
+```json
+{
+  "id": "T042",
+  "subject": "Refund not received",
+  "body": "I returned my order two weeks ago and ...",
+  "category": "returns",
+  "urgency": "medium",
+  "gold_doc_ids": ["returns-policy"],
+  "should_escalate": false
+}
+```
+
+### 5.4 Rules that protect the validity of your results
+
+- **Split once and freeze it:** 30 tickets for development, 120 for testing. Tune prompts and thresholds on the dev set only.
+- **No leakage:** test tickets must not appear in prompts as few-shot examples, and their answers must not be pasted into the knowledge base.
+- **Reduce author bias:** you wrote the docs, so your tickets will echo their wording. Ask 3–5 classmates to write tickets without seeing the docs. If you generate tickets with an LLM, review every one by hand and disclose this in the report.
+- **Label before you run:** fix the gold labels before running any system, so results cannot influence labels.
+
+---
+
+## 6. Build phases
+
+Each phase ends with a "done when" check. Do not start the next phase until it passes.
+
+### Phase 0 — Define and set up (2–3 days)
+
+- [ ] Choose the domain (Section 5.1) and write the category list.
+- [ ] Write a half-page problem statement: user, pain, current alternatives, how success is measured.
+- [ ] Install Python, Node.js, Git, and Ollama.
+- [ ] Pull one small chat model and one embedding model in Ollama.
+- [ ] Create the GitHub repo with the folder structure, `.gitignore`, and `.env.example`.
+- [ ] Make one LiteLLM call to the local model from a Python script.
+
+**Done when:** a script prints a reply from the local model through LiteLLM, and the repo is pushed.
+
+### Phase 1 — Data (week 1)
+
+- [ ] Write or collect the knowledge base articles.
+- [ ] Write `ingest.py`: chunk, embed, store in Chroma.
+- [ ] Create the 150 tickets with labels; split into dev and test.
+- [ ] Manually test retrieval on 10 dev tickets and read the returned chunks.
+
+**Done when:** a query script returns sensible passages for most of the 10 tickets, and both JSONL files are committed.
+
+### Phase 2 — Baseline and evaluation harness (week 2)
+
+- [ ] Write `llm.py`: one function that calls LiteLLM with a schema, validates, retries once, and logs latency and token counts.
+- [ ] Write `baseline.py`: retrieve top passages, then one prompt that returns category, urgency, reply, citations, and an escalate flag.
+- [ ] Write `metrics.py` and `run_eval.py` (Section 9).
+- [ ] Run the baseline on the dev set, then once on the test set. Save the outputs.
+
+**Done when:** one command produces a results file with all automatic metrics for the baseline. Revise the targets in Section 1.5 now.
+
+Why the baseline comes first: without it, you cannot show that four agents are better than one prompt.
+
+### Phase 3 — Multi-agent pipeline (weeks 3–4)
+
+Week 3:
+- [ ] Implement triage, retriever (with query rewriting), and drafter as separate functions, each with its own prompt file and schema.
+- [ ] Test each agent alone on dev tickets before connecting anything.
+- [ ] Wire the three into a LangGraph graph with the shared state.
+
+Week 4:
+- [ ] Implement the reviewer and the revise loop with the revision cap.
+- [ ] Implement escalation and the human-approval pause.
+- [ ] Log every step (agent, input, output, validity, latency, tokens) to SQLite.
+- [ ] Add a config flag to disable the reviewer (needed for the ablation in Phase 4).
+- [ ] Unit-test routing rules and schemas with mocked model calls.
+
+**Done when:** all dev tickets run end to end without a crash or an endless loop, and every step is visible in the database.
+
+### Phase 4 — Evaluation, failure analysis, refinement (week 5)
+
+- [ ] Run the experiment matrix (Section 9.2) on the test set with the local model.
+- [ ] Hand-label groundedness on a 50-ticket sample for each system (Section 9.3).
+- [ ] Read every failed ticket and assign a failure category: wrong triage, missed retrieval, unsupported claim, reviewer missed it, over-escalation, invalid output.
+- [ ] Make one round of fixes based on the largest failure category, using the dev set to tune.
+- [ ] Re-run on the test set once and report both before and after.
+
+**Done when:** you have a filled results table, a failure breakdown, and a short written answer to H1–H3.
+
+Limit yourself to one or two re-runs on the test set. Repeated tuning against it turns it into a second dev set and inflates your numbers.
+
+### Phase 5 — Backend API (week 6)
+
+- [ ] Build the FastAPI endpoints (Section 7).
+- [ ] Stream step events over SSE while a run is in progress.
+- [ ] Implement the human decision endpoint (approve, edit, escalate) that resumes the graph.
+- [ ] Add an endpoint that serves aggregated evaluation results.
+- [ ] Test all endpoints from the auto-generated `/docs` page.
+
+**Done when:** you can submit a ticket and watch step events arrive using `curl` or the browser, with no frontend yet.
+
+### Phase 6 — Frontend (weeks 7–8)
+
+Week 7, the working app:
+- [ ] Create the Vite React project; add Tailwind v4 and shadcn/ui with `"tsx": false`.
+- [ ] Inbox page: ticket list with category, urgency, and status.
+- [ ] Ticket detail page: live pipeline view from SSE, draft with highlighted citations, passages panel, approve/edit/escalate buttons.
+- [ ] Use Kokonut UI components where they fit; animate state changes with Motion.
+
+Week 8, results and polish:
+- [ ] Evaluation dashboard with Bklit UI: system comparison bars, triage confusion-matrix heatmap, ticket-outcome flow.
+- [ ] Settings page to switch the model.
+- [ ] Optional landing page with Lenis and a few animated sections.
+- [ ] Respect the browser's reduced-motion setting; no smooth scrolling inside the inbox.
+
+**Done when:** a new user can submit a ticket, watch the agents work, approve the draft, and view the evaluation charts without touching the terminal.
+
+### Phase 7 — Model comparison and delivery (end of week 8)
+
+- [ ] Add API keys to `.env` and run the test set with one or two paid models (optional).
+- [ ] Add those rows to the results table, including cost and latency per ticket.
+- [ ] Write the README (Section 11).
+- [ ] Record a 3–5 minute demo video.
+
+**Done when:** a stranger can clone the repo, follow the README, and run the system on Ollama alone.
+
+---
+
+## 7. API design
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/tickets` | Create a ticket and start a run; returns `ticket_id` and `run_id` |
+| GET | `/api/tickets` | List tickets with status |
+| GET | `/api/tickets/{ticket_id}` | Ticket with its latest run, steps, and draft |
+| GET | `/api/runs/{run_id}/events` | SSE stream of step events |
+| POST | `/api/runs/{run_id}/decision` | Human action: `approve`, `edit` (with new text), or `escalate` |
+| GET | `/api/eval/summary` | Aggregated metrics for the dashboard |
+| GET | `/api/config` | Current model and pipeline settings |
+| PUT | `/api/config/model` | Switch the chat model |
+| GET | `/api/health` | Checks that the API and Ollama are reachable |
+
+SSE event types: `step_started`, `step_finished`, `awaiting_human`, `run_finished`, `error`.
+
+```json
+{
+  "type": "step_finished",
+  "run_id": "R17",
+  "agent": "reviewer",
+  "output": { "verdict": "revise", "unsupported_claims": ["Refunds take 3 days"], "feedback": "..." },
+  "latency_ms": 4210
+}
+```
+
+---
+
+## 8. Database tables (SQLite)
+
+| Table | Key columns |
+|---|---|
+| `tickets` | id, subject, body, status, created_at |
+| `runs` | id, ticket_id, system (baseline or multi-agent), model, final_status, started_at, finished_at |
+| `steps` | id, run_id, agent, input_json, output_json, valid_first_try, latency_ms, prompt_tokens, completion_tokens |
+| `drafts` | id, run_id, version, body, cited_chunk_ids |
+| `decisions` | id, run_id, action, edited_body, decided_at |
+| `eval_results` | id, eval_run_id, ticket_id, system, model, predictions_json, metrics_json |
+
+The `steps` table is your debugging tool and your evidence. Never skip logging.
+
+---
+
+## 9. Evaluation plan
+
+### 9.1 Metrics
+
+| Metric | How it is computed | Automatic? |
+|---|---|---|
+| Triage accuracy and macro-F1 | Predicted vs gold category | Yes |
+| Urgency accuracy | Predicted vs gold urgency | Yes |
+| Retrieval hit rate at k=3 | A gold document appears in the top 3 passages | Yes |
+| Groundedness | Share of replies where every claim is supported by cited passages | Manual sample |
+| Escalation precision and recall | Predicted escalate vs `should_escalate` | Yes |
+| Schema validity | Share of model calls valid on first try, and after retry | Yes |
+| Latency per ticket | Median and 95th percentile | Yes |
+| Cost per ticket | Tokens multiplied by the provider's published price; zero for local | Yes |
+
+### 9.2 Experiment matrix
+
+| System | Local model | Paid model A (optional) | Paid model B (optional) |
+|---|---|---|---|
+| Baseline (single prompt with retrieval) | run | run | run |
+| Multi-agent without reviewer (ablation) | run | optional | optional |
+| Multi-agent (full) | run | run | run |
+
+The ablation row answers a question any reviewer will ask: does the reviewer agent earn its cost?
+
+Hold these constant across every cell: test tickets, knowledge base, embedding model, prompts, temperature.
+
+### 9.3 Groundedness labelling protocol
+
+1. Sample 50 test tickets once; use the same 50 for every system.
+2. For each reply, label it: **fully supported**, **partly supported**, or **unsupported**, by checking each factual claim against the cited passages.
+3. Hide which system produced each reply while labelling, to avoid bias.
+4. If a classmate can label 15 of them independently, report how often you agree.
+5. An LLM judge is optional. If you use one, report its agreement with your human labels before trusting it.
+
+### 9.4 Variance
+
+Local models can vary between runs. Run the full pipeline three times on a 30-ticket subset and report the spread. If results differ by more than the gap between systems, say so; do not claim a difference you cannot support.
+
+### 9.5 Results table template
+
+Fill this in from your own runs. Leave no cell estimated.
+
+| System | Model | Category macro-F1 | Hit rate@3 | Fully supported | Escalation P / R | Median latency | Cost per ticket |
+|---|---|---|---|---|---|---|---|
+| Baseline | local | | | | | | 0 |
+| Multi-agent, no reviewer | local | | | | | | 0 |
+| Multi-agent | local | | | | | | 0 |
+| Baseline | paid A | | | | | | |
+| Multi-agent | paid A | | | | | | |
+
+---
+
+## 10. Testing plan
+
+| Level | What to test | Needs a model? |
+|---|---|---|
+| Unit | Routing functions, schema validation, retry logic, metric calculations | No (mock the model) |
+| Integration | Full graph on 5 fixed dev tickets | Yes |
+| API | Each endpoint, including error cases | Mocked pipeline |
+| Manual UI | Submit, watch, approve, edit, escalate; reduced-motion setting | Yes |
+
+Edge cases to cover: empty ticket, very long ticket, ticket in another language, model returns invalid JSON twice, Ollama not running, no passages retrieved, prompt injection inside a ticket.
+
+---
+
+## 11. Final deliverables
+
+- [ ] GitHub repository with clean commit history.
+- [ ] README containing: problem and user, architecture diagram, setup steps for Ollama-only use, how to switch to a paid model, results table, failure analysis summary, limitations, and credits for every library used.
+- [ ] Evaluation outputs and the labelled groundedness sample.
+- [ ] Demo video (3–5 minutes): one ticket answered, one revised by the reviewer, one escalated, then the dashboard.
+- [ ] Short report or slides covering H1–H3 with evidence.
+
+---
+
+## 12. Risks and mitigations
+
+| Risk | Likely effect | Mitigation |
+|---|---|---|
+| Small local model returns invalid or poor output | Crashes, wrong routing | Schema-constrained output, one retry, escalate on second failure |
+| Slow inference on CPU | Long waits per ticket, slow evaluation | Short prompts, small `top_k`, run evaluation overnight, show live steps in the UI |
+| Reviewer approves everything | Reviewer adds cost without benefit | Measure with the ablation; give the reviewer explicit checks and examples of unsupported claims |
+| Revise loop never ends | Hung runs | Hard cap of 2 revisions, unit-tested |
+| Test set too easy or biased | Inflated results | Classmate-written tickets, hard cases, unanswerable tickets |
+| Over-tuning on the test set | Results that do not generalise | Frozen split, tune on dev only, limited test re-runs |
+| Frontend takes over the schedule | Weak evaluation | Phases 1–4 finish before any UI work starts |
+| Pre-release UI library changes | Broken charts | Pin versions; Recharts as a fallback |
+| API key leak | Security incident, charges | Keys only in `.env`, `.gitignore` from the first commit, spending limit on paid accounts |
+
+---
+
+## 13. Questions to be ready for
+
+Prepare written answers; these are what an examiner or interviewer will ask.
+
+1. Who is the user, and what do they do today without your system?
+2. Why multiple agents instead of one prompt? What do your numbers show?
+3. What does the reviewer catch, and what does it miss?
+4. How did you prevent data leakage between tuning and testing?
+5. Where does the local model fall short of the paid model, and what does that cost in practice?
+6. What are the three most common failure types, with one example each?
+7. What happens if someone puts instructions inside a ticket?
+8. What would you need to change before a real team could use this?
+
+---
+
+## 14. Stretch goals (only after everything above is done)
+
+- Conversation memory for follow-up tickets from the same customer.
+- A second knowledge base with routing between them.
+- Hybrid retrieval (keyword plus vector) and a re-ranking step, measured against the current retriever.
+- Feedback loop: store human edits and analyse what the drafter gets wrong most often.
+- Docker Compose file for one-command setup.
+
+---
+
+## 15. Academic integrity and data rules
+
+- Write the code yourself and be able to explain every part of it.
+- Credit every library, dataset, and tutorial you use.
+- Disclose any AI assistance according to your university's policy.
+- Report results exactly as measured, including the ones that do not support your hypotheses.
+- Keep personal data, confidential university information, and API keys out of the repository.
+
+---
+
+## 16. Official documentation
+
+- Ollama: https://docs.ollama.com
+- LiteLLM: https://docs.litellm.ai
+- LangGraph: https://docs.langchain.com
+- Pydantic: https://docs.pydantic.dev
+- Chroma: https://docs.trychroma.com
+- FastAPI: https://fastapi.tiangolo.com
+- Vite: https://vite.dev
+- Tailwind CSS: https://tailwindcss.com
+- shadcn/ui: https://ui.shadcn.com
+- Motion: https://motion.dev
+- Kokonut UI: https://kokonutui.com
+- Bklit UI: https://ui.bklit.com
+- Lenis: https://github.com/darkroomengineering/lenis
+- React Bits: https://reactbits.dev
+
+Library APIs change quickly, especially LangGraph and LiteLLM. Follow the current official docs for exact function names rather than older tutorials.

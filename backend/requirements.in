@@ -1,0 +1,13 @@
+# Direct dependencies. requirements.txt holds the exact pinned versions.
+litellm
+langgraph
+pydantic
+chromadb
+fastapi
+uvicorn[standard]
+httpx
+python-dotenv
+pyyaml
+pandas
+scikit-learn
+pytest
