@@ -50,3 +50,5 @@ Read the ticket's section in `worksheet.md`, decide what caused the failure, and
 - Drafts flagged by the reviewer on tickets that should be answered. Whether those flags were right also needs the groundedness labels.
 
 To rebuild the worksheet, run `python -m eval.make_failure_sheet` from `backend/`. It refuses to overwrite `failures.csv` unless you add `--force`.
+
+To count the categories per system, run `python -m eval.score_labels` from `backend/`. It works on a partly filled `failures.csv` and lists any category it does not recognise.

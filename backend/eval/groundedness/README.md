@@ -64,3 +64,7 @@ Give a classmate `sheet.md`, this README and `labels_second.csv`, but not your `
 - The multi-agent and no-reviewer systems wrote word-for-word identical replies for all 50 tickets, so each ticket has two items: one from the baseline, and one that `key.json` assigns to both multi-agent systems.
 - Because only answered tickets are in the pool, the results describe replies that would reach a customer. The 4 drafts the reviewer escalated are not in it.
 - To rebuild the sheet, run `python -m eval.make_label_sheet` from `backend/`. It refuses to overwrite `labels.csv` unless you add `--force`.
+
+## Scoring
+
+Run `python -m eval.score_labels` from `backend/` (add `--out report.md` to save it). Until every row of `labels.csv` has a label it only reports progress, so you can run it while labelling without seeing which system wrote what. Once complete, it gives the share of replies in each label per system, a paired comparison, how well the reviewer's flags match your labels, and agreement with the second labeller.
