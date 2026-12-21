@@ -1,0 +1,45 @@
+import { MotionConfig } from 'motion/react'
+import { Link, Route, Routes } from 'react-router'
+import { HealthStatus } from '@/components/HealthStatus'
+import { Inbox } from '@/pages/Inbox'
+import { TicketRoute } from '@/pages/TicketDetail'
+
+function NotFound() {
+  return (
+    <div className="mx-auto w-full max-w-6xl px-5 py-10 md:px-8">
+      <h1 className="text-3xl font-semibold tracking-tight">This page does not exist.</h1>
+      <Link to="/" className="mt-4 inline-block text-fern-deep underline underline-offset-4">
+        Go to the inbox
+      </Link>
+    </div>
+  )
+}
+
+export default function App() {
+  return (
+    <MotionConfig reducedMotion="user">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-10 focus:rounded-md focus:bg-sheet focus:px-3 focus:py-2"
+      >
+        Skip to content
+      </a>
+      <header className="border-b bg-sheet">
+        <div className="mx-auto flex w-full max-w-[90rem] flex-wrap items-center justify-between gap-x-8 gap-y-2 px-5 py-3 md:px-8">
+          <Link to="/" className="flex items-baseline gap-2.5">
+            <span className="font-serif text-xl font-semibold tracking-tight text-fern-deep">Fernleaf</span>
+            <span className="text-ink-soft">Support desk</span>
+          </Link>
+          <HealthStatus />
+        </div>
+      </header>
+      <main id="main">
+        <Routes>
+          <Route path="/" element={<Inbox />} />
+          <Route path="/tickets/:id" element={<TicketRoute />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </main>
+    </MotionConfig>
+  )
+}
