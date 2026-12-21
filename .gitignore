@@ -69,3 +69,5 @@ Thumbs.db
 
 # --- Local runtime state (Chroma index, SQLite DB) ---
 storage/
+
+backend/eval/results/*_dev_*/
