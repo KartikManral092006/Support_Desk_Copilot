@@ -174,7 +174,7 @@ def main(argv: list[str] | None = None) -> None:
         tickets = tickets[: args.limit]
 
     if args.resume:
-        out_dir = args.resume
+        out_dir = args.resume.resolve()
         metadata = json.loads((out_dir / "run.json").read_text())
         if (metadata["system"], metadata["split"]) != (args.system, args.split):
             sys.exit(f"{out_dir} is a {metadata['system']}/{metadata['split']} run")
@@ -191,7 +191,8 @@ def main(argv: list[str] | None = None) -> None:
         print("warning: uncommitted changes; this run may not be reproducible from git_commit")
 
     summary = evaluate(systems[args.system], tickets, out_dir, metadata)
-    print(f"\n{format_summary(summary)}\n\nsaved to {out_dir.relative_to(REPO_ROOT)}")
+    shown = out_dir.relative_to(REPO_ROOT) if out_dir.is_relative_to(REPO_ROOT) else out_dir
+    print(f"\n{format_summary(summary)}\n\nsaved to {shown}")
 
 
 if __name__ == "__main__":

@@ -62,3 +62,18 @@ def test_test_split_needs_confirmation():
 def test_unknown_system_is_rejected():
     with pytest.raises(SystemExit, match="available: baseline, multi_agent"):
         main(["--system", "nope"])
+
+
+def test_resume_of_a_finished_run_only_rescores(tmp_path, monkeypatch, capsys):
+    import eval.run_eval as run_eval
+    meta = {"system": "baseline", "split": "dev", "model": "m", "ticket_ids": ["T1", "T2"]}
+    evaluate(fake_system, TICKETS, tmp_path / "run", meta, log=lambda _: None)
+    (tmp_path / "run/summary.json").unlink()
+    fake_system.calls = []
+    monkeypatch.setattr(run_eval, "available_systems", lambda: {"baseline": fake_system})
+    monkeypatch.setattr(run_eval, "load_tickets", lambda split: TICKETS)
+    monkeypatch.chdir(tmp_path)
+    main(["--system", "baseline", "--resume", "run"])
+    assert fake_system.calls == []
+    assert json.loads((tmp_path / "run/summary.json").read_text())["n_tickets"] == 2
+    assert f"saved to {tmp_path / 'run'}" in capsys.readouterr().out
