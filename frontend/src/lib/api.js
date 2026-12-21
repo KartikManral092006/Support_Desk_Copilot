@@ -30,6 +30,9 @@ export const api = {
   getTicket: (id) => request(`/api/tickets/${encodeURIComponent(id)}`),
   createTicket: (subject, body) =>
     request('/api/tickets', { method: 'POST', body: JSON.stringify({ subject, body }) }),
+  config: () => request('/api/config'),
+  models: () => request('/api/config/models'),
+  switchModel: (chat) => request('/api/config/model', { method: 'PUT', body: JSON.stringify({ chat }) }),
   evalRuns: (split) => request(`/api/eval/summary?split=${encodeURIComponent(split)}`).then((r) => r.runs),
   evalTickets: (folder) => request(`/api/eval/runs/${encodeURIComponent(folder)}/tickets`).then((r) => r.tickets),
   decide: (runId, action, editedBody) =>

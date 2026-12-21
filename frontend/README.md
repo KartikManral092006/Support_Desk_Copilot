@@ -16,6 +16,7 @@ Start the API first (`uvicorn app.main:app` from `backend/`).
 - `/` inbox: tickets filtered by status, and a form to add a new ticket.
 - `/tickets/:id` review: customer message, agent steps (live while the run is going), draft with flagged claims marked, sources, and the approve / edit / escalate decision.
 - `/evaluation` dashboard: saved evaluation runs compared side by side, per split.
+- `/settings`: switch the chat model for new tickets; pipeline settings shown read-only.
 
 ## Charts
 

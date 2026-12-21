@@ -1,26 +1,8 @@
-import { useEffect, useState } from 'react'
 import { StatusDot } from '@/components/StatusMark'
-import { api } from '@/lib/api'
-
-const CHECK_EVERY_MS = 30000
+import { useHealth } from '@/lib/health-context'
 
 export function HealthStatus() {
-  const [health, setHealth] = useState(null)
-
-  useEffect(() => {
-    let alive = true
-    const check = () =>
-      api
-        .health()
-        .then((h) => alive && setHealth(h))
-        .catch(() => alive && setHealth({ api: 'down' }))
-    check()
-    const timer = setInterval(check, CHECK_EVERY_MS)
-    return () => {
-      alive = false
-      clearInterval(timer)
-    }
-  }, [])
+  const { health } = useHealth()
 
   if (!health) return null
 

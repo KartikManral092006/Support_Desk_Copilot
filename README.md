@@ -14,7 +14,7 @@ Full plan, hypotheses and evaluation design: [PROJECT_PLAN.md](PROJECT_PLAN.md).
 | 3 - Multi-agent pipeline | done: triage, retriever, drafter, advisory reviewer; steps logged to SQLite; pauses for a human decision |
 | 4 - Evaluation and failure analysis | not started |
 | 5 - Backend API | done: tickets, live step events (SSE), human decisions, config, eval summary |
-| 6 - Frontend | in progress: inbox, ticket review and evaluation dashboard done; settings page next |
+| 6 - Frontend | done: inbox, ticket review, evaluation dashboard, settings (optional landing page not built) |
 | 7 - Model comparison and delivery | not started |
 
 Design changes made on the dev set, with evidence: [docs/dev_log.md](docs/dev_log.md).
@@ -83,7 +83,8 @@ curl -X POST localhost:8000/api/runs/<run_id>/decision -H 'Content-Type: applica
 | POST | `/api/runs/{run_id}/decision` | `approve`, `edit` or `escalate`; one decision per run |
 | GET | `/api/eval/summary` | Saved evaluation runs and their metrics (`?split=dev` or `test`) |
 | GET | `/api/eval/runs/{folder}/tickets` | One saved run, ticket by ticket, joined with the gold labels |
-| GET | `/api/config` | Current model and pipeline settings |
+| GET | `/api/config` | Current model and pipeline settings, plus the default model from `config.yaml` |
+| GET | `/api/config/models` | Local Ollama chat models, and whether each paid provider's key is set (never the key itself) |
 | PUT | `/api/config/model` | Switch the chat model until the server restarts |
 | GET | `/api/health` | API and Ollama status |
 
@@ -102,6 +103,8 @@ npm run dev      # http://localhost:5173, proxies /api to localhost:8000
 The inbox lists tickets by status and has a form for pasting a new customer message. A ticket's page shows the customer message, each agent step as it finishes, the draft with the reviewer's flagged claims marked in the text, the passages the search returned (cited ones highlighted), and buttons to approve, edit or escalate. Escalated tickets get a box for writing the reply yourself.
 
 The Evaluation page reads the saved runs in `backend/eval/results`. By default it compares the latest run of each system on the chosen split; any column can be switched to another run. It shows each ticket's routing outcome, the metrics behind H1 and H3, the triage confusion matrix, a ticket-by-ticket table for failure analysis, and every number as a table.
+
+The Settings page switches the chat model for new tickets, from the models pulled in Ollama or a paid provider whose key is in `.env`. The switch lasts until the API restarts, and evaluation runs are not affected by it (use `--model` with `run_eval`). Pipeline settings are shown read-only, because changing them would make evaluation runs incomparable.
 
 ## Switching models
 

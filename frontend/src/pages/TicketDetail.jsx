@@ -6,6 +6,7 @@ import { PipelineSteps } from '@/components/PipelineSteps'
 import { Sources } from '@/components/Sources'
 import { StatusDot, StatusMark } from '@/components/StatusMark'
 import { api, followRun } from '@/lib/api'
+import { shortModel } from '@/lib/evaluation'
 import { ACTIVE, ESCALATION_REASON, capitalize, fullTime } from '@/lib/labels'
 import { cn } from '@/lib/utils'
 
@@ -146,6 +147,7 @@ function TicketDetail({ id }) {
               </span>
             </Fact>
           )}
+          {run?.model && <Fact label="Model">{shortModel(run.model)}</Fact>}
           <Fact label="Received">
             <time dateTime={ticket.created_at}>{fullTime(ticket.created_at)}</time>
           </Fact>
