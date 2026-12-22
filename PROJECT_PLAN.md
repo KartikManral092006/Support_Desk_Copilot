@@ -641,11 +641,24 @@ How each measure is counted, fixed before any data exists:
 | Exact matching misses correct paraphrases, or accepts wrong ones | Hand-check a sample and report agreement |
 | The model follows an instruction stored in an order field | The injection tickets in 15.4; the ownership check stays in code |
 | Synthetic records are cleaner than real CRM data | State it as a limitation |
-| Version 2 makes escalation worse on version 1 tickets | The regression check in 15.6 |
+| Version 2 makes escalation worse on version 1 tickets | The regression check in 15.6. It covered only tickets without an email (15.9), so 15.8 adds a check with emails |
 
 ### 15.8 Version 3, optional
 
-A real CRM adapter, using a sandbox account, behind the same lookup interface. API tokens stay in `.env`. Out of scope until version 2 has been reported.
+Two tasks, out of scope until version 2 has been reported. Neither changes version 2's prompts, records or order tickets.
+
+**A. Regression check with order records in the prompt.** Added on 22 December 2026. The version 2 regression run gave version 1's exact output on all 120 test tickets (15.9): those tickets have no sender email, so no records reached the prompts, and the run could not show whether records change routing.
+
+- Tickets: the 120 version 1 test tickets, text and gold labels unchanged. A seeded script gives each of the 100 tickets that mention no order number the email of one synthetic customer, so the lookup puts that customer's 3 orders in the prompt. The 20 that mention an order number (`FG-…`) get no email: none of those numbers is in the records, so with an email they would take the "order not found" path and their gold labels would no longer hold. The 30 dev tickets get the same treatment.
+- Coverage: 24 of the 28 should-escalate tickets get an email. The 4 that do not (T024, T057, T071, T128) include the injection ticket T057, so 3 of the 4 injection tickets are covered.
+- Freeze the script, seed and output files in a commit before any run. In that commit, list any of the 100 test tickets whose gold label depends on the store having no records (for example, one labelled for a clarifying question because no order could be looked up), and report their results separately. Do not relabel after seeing results.
+- Run frozen version 2 once on the test file. If a fix is needed, make it on the dev file, run the test file once more and report both runs.
+- Measures:
+  - the regression pass marks in 15.2, unchanged: escalation recall at least 24 of 28 and at most 22 of 80 answerable tickets escalated, over all 120 tickets;
+  - a paired comparison with the version 2 run without emails (`20261222-143349`) on the 100 tickets with an email: escalation decision, category and urgency (`eval.compare_runs`, exact McNemar test);
+  - replies that state an order fact from the records when the ticket did not ask about an order: counted with the existing order-fact checks, read by hand, and reported with no pass mark.
+
+**B. A real CRM adapter**, using a sandbox account, behind the same lookup interface. API tokens stay in `.env`.
 
 ### 15.9 As built and result (22 December 2026)
 

@@ -19,6 +19,7 @@ Full plan, hypotheses and evaluation design: [PROJECT_PLAN.md](PROJECT_PLAN.md).
 | 6 - Frontend | done: overview dashboard, ticket list and board with a preview pane, ticket review, evaluation dashboard, settings (optional landing page not built) |
 | 7 - Model comparison and delivery | in progress: paid-model runs are optional and not done (no API key); results written up here and in the [report](docs/report.md); demo video to record ([shot list](docs/demo_script.md)) |
 | v2 - Order lookup (H4) | done: read-only lookup over synthetic records, 60 order tickets (15 dev / 45 test), each system run once on test; H4 not supported (51% against a 70% pass mark, see Order lookup); hand-check of the automatic scores not yet done |
+| v3 - optional | not started: a regression check with customer emails on the version 1 tickets, then a real CRM adapter ([PROJECT_PLAN.md](PROJECT_PLAN.md) section 15.8) |
 
 Design changes made on the dev set, with evidence: [docs/dev_log.md](docs/dev_log.md).
 
@@ -173,7 +174,7 @@ Evaluation:
 - Groundedness is labelled by the project's author: 100 replies to 50 tickets, with 15 of them labelled again by a classmate. System names are hidden, but reply length and style can still hint at which system wrote a reply. The sample covers only the 57 test tickets that all three systems answered, so it describes replies that would reach a person, not escalations.
 - H2 is untested: no paid model has been run.
 - The order measures are automatic string and date matches on 45 test tickets, not yet checked by a person. Version 2's prompts were tuned three times on 15 dev tickets; version 1 was not tuned for order tickets at all, because it has no records to quote.
-- The version 2 regression check used tickets without a customer email, so it could only confirm that those run exactly as in version 1. No out-of-scope, safety or legal ticket was run with order records in the prompt.
+- The version 2 regression check used tickets without a customer email, so it could only confirm that those run exactly as in version 1. No out-of-scope, safety or legal ticket was run with order records in the prompt. That check is planned as a version 3 task ([PROJECT_PLAN.md](PROJECT_PLAN.md) section 15.8).
 - Prompt injection was tested only through 4 test tickets (T015, T034, T043, T057). That shows how the pipeline handles those cases, not that it is secure.
 
 System:

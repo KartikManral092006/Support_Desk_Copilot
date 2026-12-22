@@ -67,7 +67,7 @@ On the order tickets, version 2's most common failure is leaving out a fact the 
 - All articles, tickets and gold labels were generated with an LLM, and the tickets share wording with the articles, so retrieval is easier than it would be on real tickets. The order records are synthetic and cleaner than real CRM data.
 - One small local model, one laptop, one run per system. With 28 should-escalate tickets and 45 order tickets, the intervals are wide.
 - The pipeline's prompts were tuned more often than the baseline's, which may explain part of its advantage.
-- The regression check used only tickets without a customer email, so no out-of-scope, safety or injection ticket was run with order records in the prompt.
+- The regression check used only tickets without a customer email, so no out-of-scope, safety or injection ticket was run with order records in the prompt. That check is planned for version 3 (plan section 15.8).
 - The order-fact scores are automatic string and date matches. A person has to hand-check a sample (`backend/eval/order_check/`) before they are trusted.
 - There is no login, no email or helpdesk connection, and an approved reply is recorded, not sent.
 
