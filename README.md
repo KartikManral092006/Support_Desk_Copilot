@@ -289,6 +289,15 @@ frontend/            React app: overview, tickets, ticket review, evaluation, se
 storage/             local Chroma index and SQLite DB (git-ignored)
 ```
 
+## AI assistance
+
+This project was built with Claude Code, Anthropic's AI coding assistant, working from the author's instructions between 20 and 22 December 2026. The assistant wrote most of the code, the prompts, the test and evaluation scripts, and the documentation. In particular:
+
+- The 28 help articles, the 150 tickets and their gold labels were generated with Claude from one fact sheet (see Limitations).
+- The failure categories were assigned with Claude, starting from rule-based suggestions, and have not yet been checked by the author.
+
+The judgements that need a person are left to people and are marked pending wherever they are used: the blind groundedness labels, the classmate's second labels, and the read-through of the gold labels. Every number in the results and failure tables comes from the saved runs in `backend/eval/results/`, made on the author's laptop with the local model, and from the categories in `backend/eval/failures/`.
+
 ## Credits
 
 Ollama, LiteLLM, LangGraph, Pydantic, Chroma, FastAPI, Uvicorn, pandas, scikit-learn, pytest.
