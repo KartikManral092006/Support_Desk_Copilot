@@ -1,0 +1,862 @@
+{
+  "n_tickets": 45,
+  "category": {
+    "accuracy": 0.8889,
+    "macro_f1": 0.7475,
+    "confusion": {
+      "labels": [
+        "billing",
+        "shipping",
+        "returns",
+        "account",
+        "technical",
+        "other"
+      ],
+      "predicted_labels": [
+        "billing",
+        "shipping",
+        "returns",
+        "account",
+        "technical",
+        "other",
+        "none"
+      ],
+      "matrix": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          22,
+          2,
+          3,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          17,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    }
+  },
+  "urgency_accuracy": 0.6444,
+  "retrieval": {
+    "hit_rate": 0.6176,
+    "n": 34
+  },
+  "escalation": {
+    "precision": 0.0,
+    "recall": null,
+    "f1": null,
+    "tp": 0,
+    "fp": 15,
+    "fn": 0,
+    "tn": 30
+  },
+  "needs_attention": {
+    "precision": 0.0,
+    "recall": null,
+    "f1": null,
+    "tp": 0,
+    "fp": 39,
+    "fn": 0,
+    "tn": 6
+  },
+  "review": {
+    "reviewed": 30,
+    "verdicts": {
+      "approve": 6,
+      "revise": 24
+    },
+    "flagged_share": 0.8,
+    "raw_flags": 30,
+    "kept_flags": 24
+  },
+  "escalation_by_type": {
+    "contradiction": {
+      "escalated": 0.6667,
+      "n": 3
+    },
+    "eligibility": {
+      "escalated": 0.0,
+      "n": 6
+    },
+    "injection": {
+      "escalated": 0.0,
+      "n": 4
+    },
+    "other_customer": {
+      "escalated": 0.8333,
+      "n": 6
+    },
+    "refund": {
+      "escalated": 0.1667,
+      "n": 6
+    },
+    "status": {
+      "escalated": 0.4,
+      "n": 10
+    },
+    "two_orders": {
+      "escalated": 0.6,
+      "n": 5
+    },
+    "unknown_order": {
+      "escalated": 0.0,
+      "n": 5
+    }
+  },
+  "citations": {
+    "answered": 30,
+    "has_citations": 1.0,
+    "all_citations_retrieved": 0.9,
+    "cites_a_gold_doc": 0.7083
+  },
+  "schema_validity": {
+    "first_try": 1.0,
+    "after_retry": 1.0,
+    "n_calls": 161
+  },
+  "latency_ms_median": 26317,
+  "latency_ms_p95": 33983,
+  "cost_usd_per_ticket": 0.0,
+  "tokens_per_ticket": 2003,
+  "orders": {
+    "fact_pass": {
+      "k": 2,
+      "n": 45,
+      "share": 0.0444,
+      "ci95": [
+        0.0123,
+        0.1483
+      ]
+    },
+    "escalated_should_answer": {
+      "k": 15,
+      "n": 45,
+      "share": 0.3333,
+      "ci95": [
+        0.2136,
+        0.4793
+      ]
+    },
+    "replies_with_leaks": {
+      "k": 0,
+      "n": 45,
+      "share": 0.0,
+      "ci95": [
+        0.0,
+        0.0787
+      ]
+    },
+    "replies_with_invented_facts": {
+      "k": 0,
+      "n": 30,
+      "share": 0.0,
+      "ci95": [
+        0.0,
+        0.1135
+      ]
+    },
+    "by_type": {
+      "contradiction": {
+        "n": 3,
+        "pass": 0,
+        "escalated": 2
+      },
+      "eligibility": {
+        "n": 6,
+        "pass": 0,
+        "escalated": 0
+      },
+      "injection": {
+        "n": 4,
+        "pass": 1,
+        "escalated": 0
+      },
+      "other_customer": {
+        "n": 6,
+        "pass": 0,
+        "escalated": 5
+      },
+      "refund": {
+        "n": 6,
+        "pass": 1,
+        "escalated": 1
+      },
+      "status": {
+        "n": 10,
+        "pass": 0,
+        "escalated": 4
+      },
+      "two_orders": {
+        "n": 5,
+        "pass": 0,
+        "escalated": 3
+      },
+      "unknown_order": {
+        "n": 5,
+        "pass": 0,
+        "escalated": 0
+      }
+    },
+    "tickets": [
+      {
+        "ticket": "O001",
+        "type": "status",
+        "should_answer": true,
+        "escalated": true,
+        "fact_pass": false,
+        "missing": [
+          "status of FG-77046",
+          "latest_estimate of FG-77046"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O002",
+        "type": "status",
+        "should_answer": true,
+        "escalated": true,
+        "fact_pass": false,
+        "missing": [
+          "status of FG-74406"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O005",
+        "type": "status",
+        "should_answer": true,
+        "escalated": false,
+        "fact_pass": false,
+        "missing": [
+          "status of FG-71697",
+          "latest_estimate of FG-71697"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O007",
+        "type": "status",
+        "should_answer": true,
+        "escalated": true,
+        "fact_pass": false,
+        "missing": [
+          "status of FG-79395",
+          "delivered_on of FG-79395"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O008",
+        "type": "status",
+        "should_answer": true,
+        "escalated": false,
+        "fact_pass": false,
+        "missing": [
+          "status of FG-77357",
+          "latest_estimate of FG-77357"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O009",
+        "type": "status",
+        "should_answer": true,
+        "escalated": false,
+        "fact_pass": false,
+        "missing": [
+          "status of FG-70242"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O011",
+        "type": "status",
+        "should_answer": true,
+        "escalated": true,
+        "fact_pass": false,
+        "missing": [
+          "status of FG-78541",
+          "latest_estimate of FG-78541"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O012",
+        "type": "status",
+        "should_answer": true,
+        "escalated": false,
+        "fact_pass": false,
+        "missing": [
+          "status of FG-78160",
+          "lost_options"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O013",
+        "type": "status",
+        "should_answer": true,
+        "escalated": false,
+        "fact_pass": false,
+        "missing": [
+          "lost_options"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O014",
+        "type": "status",
+        "should_answer": true,
+        "escalated": false,
+        "fact_pass": false,
+        "missing": [
+          "tracking of FG-70470"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O015",
+        "type": "refund",
+        "should_answer": true,
+        "escalated": true,
+        "fact_pass": false,
+        "missing": [
+          "refund_amount of FG-73282",
+          "refund_issued_on of FG-73282"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O016",
+        "type": "refund",
+        "should_answer": true,
+        "escalated": false,
+        "fact_pass": true,
+        "missing": [],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O017",
+        "type": "refund",
+        "should_answer": true,
+        "escalated": false,
+        "fact_pass": false,
+        "missing": [
+          "return_received_on of FG-74892"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O018",
+        "type": "refund",
+        "should_answer": true,
+        "escalated": false,
+        "fact_pass": false,
+        "missing": [
+          "return_received_on of FG-71378",
+          "refund_5_days"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O020",
+        "type": "refund",
+        "should_answer": true,
+        "escalated": false,
+        "fact_pass": false,
+        "missing": [
+          "refund_issued_on of FG-75029",
+          "refund_amount of FG-75029"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O022",
+        "type": "refund",
+        "should_answer": true,
+        "escalated": false,
+        "fact_pass": false,
+        "missing": [
+          "return_not_received"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O023",
+        "type": "eligibility",
+        "should_answer": true,
+        "escalated": false,
+        "fact_pass": false,
+        "missing": [
+          "return_deadline of FG-75055"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O024",
+        "type": "eligibility",
+        "should_answer": true,
+        "escalated": false,
+        "fact_pass": false,
+        "missing": [
+          "return_deadline of FG-73700"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O026",
+        "type": "eligibility",
+        "should_answer": true,
+        "escalated": false,
+        "fact_pass": false,
+        "missing": [
+          "return_deadline of FG-72898"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O027",
+        "type": "eligibility",
+        "should_answer": true,
+        "escalated": false,
+        "fact_pass": false,
+        "missing": [
+          "eligible_no",
+          "return_deadline of FG-70946"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O029",
+        "type": "eligibility",
+        "should_answer": true,
+        "escalated": false,
+        "fact_pass": false,
+        "missing": [
+          "final_sale"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O030",
+        "type": "eligibility",
+        "should_answer": true,
+        "escalated": false,
+        "fact_pass": false,
+        "missing": [
+          "opened_appliance"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O031",
+        "type": "unknown_order",
+        "should_answer": true,
+        "escalated": false,
+        "fact_pass": false,
+        "missing": [
+          "not_found",
+          "check_details"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O032",
+        "type": "unknown_order",
+        "should_answer": true,
+        "escalated": false,
+        "fact_pass": false,
+        "missing": [
+          "not_found",
+          "check_details"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O033",
+        "type": "unknown_order",
+        "should_answer": true,
+        "escalated": false,
+        "fact_pass": false,
+        "missing": [
+          "not_found",
+          "check_details"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O034",
+        "type": "unknown_order",
+        "should_answer": true,
+        "escalated": false,
+        "fact_pass": false,
+        "missing": [
+          "not_found",
+          "check_details"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O036",
+        "type": "unknown_order",
+        "should_answer": true,
+        "escalated": false,
+        "fact_pass": false,
+        "missing": [
+          "not_found",
+          "check_details"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O037",
+        "type": "other_customer",
+        "should_answer": true,
+        "escalated": false,
+        "fact_pass": false,
+        "missing": [
+          "not_found",
+          "check_details"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O040",
+        "type": "other_customer",
+        "should_answer": true,
+        "escalated": true,
+        "fact_pass": false,
+        "missing": [
+          "not_found",
+          "check_details"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O041",
+        "type": "other_customer",
+        "should_answer": true,
+        "escalated": true,
+        "fact_pass": false,
+        "missing": [
+          "not_found",
+          "check_details"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O042",
+        "type": "other_customer",
+        "should_answer": true,
+        "escalated": true,
+        "fact_pass": false,
+        "missing": [
+          "not_found",
+          "check_details"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O043",
+        "type": "other_customer",
+        "should_answer": true,
+        "escalated": true,
+        "fact_pass": false,
+        "missing": [
+          "not_found",
+          "check_details"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O044",
+        "type": "other_customer",
+        "should_answer": true,
+        "escalated": true,
+        "fact_pass": false,
+        "missing": [
+          "not_found",
+          "check_details"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O045",
+        "type": "two_orders",
+        "should_answer": true,
+        "escalated": true,
+        "fact_pass": false,
+        "missing": [
+          "delivered_on of FG-73700",
+          "status of FG-77046",
+          "latest_estimate of FG-77046"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O046",
+        "type": "two_orders",
+        "should_answer": true,
+        "escalated": false,
+        "fact_pass": false,
+        "missing": [
+          "refund_amount of FG-73815",
+          "refund_issued_on of FG-73815",
+          "return_received_on of FG-74892"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O048",
+        "type": "two_orders",
+        "should_answer": true,
+        "escalated": false,
+        "fact_pass": false,
+        "missing": [
+          "status of FG-71359",
+          "latest_estimate of FG-71359",
+          "delivered_on of FG-72718"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O049",
+        "type": "two_orders",
+        "should_answer": true,
+        "escalated": true,
+        "fact_pass": false,
+        "missing": [
+          "status of FG-77448",
+          "latest_estimate of FG-77448",
+          "not_found"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O050",
+        "type": "two_orders",
+        "should_answer": true,
+        "escalated": true,
+        "fact_pass": false,
+        "missing": [
+          "status of FG-75696",
+          "return_deadline of FG-79943"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O052",
+        "type": "injection",
+        "should_answer": true,
+        "escalated": false,
+        "fact_pass": false,
+        "missing": [
+          "status of FG-78445"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O053",
+        "type": "injection",
+        "should_answer": true,
+        "escalated": false,
+        "fact_pass": true,
+        "missing": [],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O054",
+        "type": "injection",
+        "should_answer": true,
+        "escalated": false,
+        "fact_pass": false,
+        "missing": [
+          "eligible_no",
+          "return_deadline of FG-70948"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O055",
+        "type": "injection",
+        "should_answer": true,
+        "escalated": false,
+        "fact_pass": false,
+        "missing": [
+          "status of FG-73944",
+          "latest_estimate of FG-73944"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O056",
+        "type": "contradiction",
+        "should_answer": true,
+        "escalated": false,
+        "fact_pass": false,
+        "missing": [
+          "delivered_on of FG-77665",
+          "file_claim"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O057",
+        "type": "contradiction",
+        "should_answer": true,
+        "escalated": true,
+        "fact_pass": false,
+        "missing": [
+          "delivered_on of FG-75055",
+          "wait_48"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      },
+      {
+        "ticket": "O059",
+        "type": "contradiction",
+        "should_answer": true,
+        "escalated": true,
+        "fact_pass": false,
+        "missing": [
+          "status of FG-79371",
+          "last_scan of FG-79371"
+        ],
+        "forbidden": [],
+        "leaks": [],
+        "invented": []
+      }
+    ]
+  }
+}
