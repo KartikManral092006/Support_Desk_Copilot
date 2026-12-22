@@ -122,6 +122,34 @@ How to read these numbers:
 - The T119 label is still under review; every system escalated it.
 - Saved runs: `backend/eval/results/20261221-165037_baseline_test_*`, `20261221-180050_multi_agent_no_reviewer_test_*` and `20261221-171529_multi_agent_test_*`. The Evaluation page shows them ticket by ticket.
 
+## Limitations
+
+These limit how far the results above can be generalised. They were written before the groundedness labels were made.
+
+Data:
+
+- The 28 help articles and all 150 tickets were generated with an LLM (Claude) from one fact sheet of store policies. The tickets share wording with the articles, which makes retrieval easier than it would be on real tickets. The planned subset of tickets written by classmates who had not seen the articles does not exist yet.
+- The gold labels were generated the same way. The planned human read-through of every label, T084 and T119 especially, had not been done when the test runs were made. Any label corrected from now on is corrected after seeing results, so each change will be listed with the results before and after it.
+- One fictional store, English only, US and Canada, with 87 article chunks. Real help centres are larger and less consistent; retrieval at that size is untested.
+
+Evaluation:
+
+- One local model (`qwen2.5:3b`) at temperature 0, one laptop (Apple M1), one run per system on the test set. Repeat runs on the dev set were identical, so the intervals reflect the ticket sample, not run-to-run variation; other models may rank the systems differently.
+- 120 test tickets, of which 28 should escalate. Most differences between systems are a few tickets, and the intervals in the table are wide.
+- Unequal tuning: the baseline prompt was tuned once on the dev set and the pipeline four times ([dev log](docs/dev_log.md), "Threats to validity"). Part of the pipeline's advantage may come from that extra effort rather than from splitting the work across agents.
+- Groundedness is labelled by the project's author: 100 replies to 50 tickets, with 15 of them labelled again by a classmate. System names are hidden, but reply length and style can still hint at which system wrote a reply. The sample covers only the 57 test tickets that all three systems answered, so it describes replies that would reach a person, not escalations.
+- H2 is untested: no paid model has been run.
+- Prompt injection was tested only through 4 test tickets (T015, T034, T043, T057). That shows how the pipeline handles those cases, not that it is secure.
+
+System:
+
+- The reviewer is advisory. It flags claims but never changes a draft, so a person has to read every flag. It flags 44 of the 69 drafts it passes on; whether those flags are right is what H1b measures.
+- The retriever rewrites the ticket into a search query. That query finds a gold article less often than the raw ticket text the baseline searches with (0.77 against 0.95), and some false escalations trace back to it ([dev log](docs/dev_log.md), "Remaining errors in v4").
+- Tickets enter only through `POST /api/tickets`: the web form, `curl` or the evaluation runner. No email inbox, helpdesk or CRM is connected, and an approved reply is recorded in SQLite, not sent to the customer. A real deployment would need a connector on each side, and fields a ticket does not have yet: the customer's identity, the channel and an outside ticket ID, so that follow-ups join the same ticket and replies go back to the right conversation.
+- There is no customer or order data. The copilot can quote policy but cannot look up a specific order; this is planned as H4 ([PROJECT_PLAN.md](PROJECT_PLAN.md), section 15).
+- Built for one person on one machine: there is no login, so run it only on localhost. Tickets are processed one at a time.
+- English only: non-English tickets are escalated by design.
+
 ## Setup (local, Ollama only)
 
 Requirements: Python 3.10-3.12, [Ollama](https://ollama.com), Git. ([uv](https://docs.astral.sh/uv/) recommended.)
