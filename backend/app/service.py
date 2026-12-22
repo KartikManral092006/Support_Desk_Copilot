@@ -1,3 +1,4 @@
+import re
 import sqlite3
 import uuid
 from typing import Any, Callable, Literal
@@ -5,12 +6,15 @@ from typing import Any, Callable, Literal
 from app import db
 from app.agents.retriever import SearchFn
 from app.config import get_config
-from app.graph import iter_multi_agent
+from app.graph import iter_multi_agent, system_name
 from app.llm import CompletionFn
+from app.orders import default_lookup, orders_enabled
+from app.orders.store import OrderLookup
 from app.schemas import RunOutput
 
 MAX_SUBJECT_CHARS = 200
 MAX_BODY_CHARS = 5000
+EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 EventFn = Callable[[dict[str, Any]], None]
 Action = Literal["approve", "edit", "escalate"]
 ALLOWED_ACTIONS = {"awaiting_human": {"approve", "edit", "escalate"}, "escalated": {"edit"}}
@@ -40,15 +44,33 @@ def validate_ticket(subject: str, body: str) -> tuple[str, str]:
     return subject, body
 
 
+def validate_email(sender_email: str | None) -> str | None:
+    if sender_email is None or not sender_email.strip():
+        return None
+    sender_email = sender_email.strip()
+    if len(sender_email) > 254 or not EMAIL.match(sender_email):
+        raise InvalidTicket("sender email is not a valid email address")
+    return sender_email
+
+
 def create_ticket_run(
-    conn: sqlite3.Connection, subject: str, body: str, *, reviewer_enabled: bool | None = None
+    conn: sqlite3.Connection,
+    subject: str,
+    body: str,
+    *,
+    sender_email: str | None = None,
+    reviewer_enabled: bool | None = None,
+    orders: bool | None = None,
 ) -> dict[str, str]:
     subject, body = validate_ticket(subject, body)
+    sender_email = validate_email(sender_email)
     if reviewer_enabled is None:
         reviewer_enabled = get_config()["pipeline"]["reviewer_enabled"]
+    if orders is None:
+        orders = orders_enabled() and reviewer_enabled
     ticket_id, run_id = f"TK-{uuid.uuid4().hex[:8]}", f"R-{uuid.uuid4().hex[:8]}"
-    system = "multi_agent" if reviewer_enabled else "multi_agent_no_reviewer"
-    db.insert_ticket(conn, ticket_id, subject, body)
+    system = system_name(reviewer_enabled, orders)
+    db.insert_ticket(conn, ticket_id, subject, body, sender_email)
     db.insert_run(conn, run_id, ticket_id, system, get_config()["model"]["chat"])
     return {"ticket_id": ticket_id, "run_id": run_id, "status": "queued"}
 
@@ -60,6 +82,7 @@ def execute_run(
     on_event: EventFn | None = None,
     completion_fn: CompletionFn | None = None,
     search_fn: SearchFn | None = None,
+    order_lookup: OrderLookup | None = None,
 ) -> str:
     emit = on_event or (lambda event: None)
     run = db.run_state(conn, run_id)
@@ -72,9 +95,10 @@ def execute_run(
     try:
         for item in iter_multi_agent(
             ticket,
-            reviewer_enabled=run["system"] == "multi_agent",
+            reviewer_enabled=run["system"] in ("multi_agent", "multi_agent_orders"),
             completion_fn=completion_fn,
             search_fn=search_fn,
+            order_lookup=(order_lookup or default_lookup()) if run["system"] == "multi_agent_orders" else None,
         ):
             if isinstance(item, RunOutput):
                 status = db.finish_run(conn, run_id, ticket_id, item)
@@ -108,12 +132,19 @@ def submit_ticket(
     body: str,
     *,
     on_event: EventFn | None = None,
+    sender_email: str | None = None,
     reviewer_enabled: bool | None = None,
+    orders: bool | None = None,
     completion_fn: CompletionFn | None = None,
     search_fn: SearchFn | None = None,
+    order_lookup: OrderLookup | None = None,
 ) -> dict[str, str]:
-    created = create_ticket_run(conn, subject, body, reviewer_enabled=reviewer_enabled)
-    status = execute_run(conn, created["run_id"], on_event=on_event, completion_fn=completion_fn, search_fn=search_fn)
+    created = create_ticket_run(
+        conn, subject, body, sender_email=sender_email, reviewer_enabled=reviewer_enabled, orders=orders
+    )
+    status = execute_run(
+        conn, created["run_id"], on_event=on_event, completion_fn=completion_fn, search_fn=search_fn, order_lookup=order_lookup
+    )
     return {**created, "status": status}
 
 

@@ -65,7 +65,7 @@ class StepRecord(BaseModel):
 
 class RunOutput(BaseModel):
     ticket_id: str
-    system: Literal["baseline", "multi_agent", "multi_agent_no_reviewer"]
+    system: Literal["baseline", "multi_agent", "multi_agent_no_reviewer", "multi_agent_orders"]
     model: str
     category: Category | None
     urgency: Urgency | None
@@ -77,3 +77,4 @@ class RunOutput(BaseModel):
     steps: list[StepRecord]
     review_verdict: Literal["approve", "revise", "escalate"] | None = None
     flagged_claims: list[str] = []
+    records: str | None = None

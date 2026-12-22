@@ -52,7 +52,7 @@ def escalation_metrics(gold: list[bool], predicted: list[bool]) -> dict[str, Any
 
 
 def schema_validity(outputs: list[RunOutput]) -> dict[str, Any]:
-    steps = [s for o in outputs for s in o.steps]
+    steps = [s for o in outputs for s in o.steps if s.agent != "lookup"]
     return {
         "first_try": _ratio(sum(s.valid_first_try for s in steps), len(steps)),
         "after_retry": _ratio(sum(s.valid for s in steps), len(steps)),

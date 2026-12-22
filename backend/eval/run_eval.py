@@ -24,11 +24,16 @@ def available_systems() -> dict[str, SystemFn]:
 
     from app.baseline import run_baseline
     from app.graph import run_multi_agent
+    from app.orders import default_lookup
+
+    def with_orders(ticket: dict[str, Any]) -> RunOutput:
+        return run_multi_agent(ticket, reviewer_enabled=True, order_lookup=default_lookup())
 
     return {
         "baseline": run_baseline,
         "multi_agent": partial(run_multi_agent, reviewer_enabled=True),
         "multi_agent_no_reviewer": partial(run_multi_agent, reviewer_enabled=False),
+        "multi_agent_orders": with_orders,
     }
 
 
@@ -112,6 +117,10 @@ def evaluate(
     outputs = read_outputs(outputs_path)
     ids = {t["id"] for t in tickets}
     summary = summarize(tickets, [o for o in outputs if o.ticket_id in ids])
+    if any("must_state" in t for t in tickets):
+        from eval.order_metrics import summarize_orders
+
+        summary["orders"] = summarize_orders(tickets, [o for o in outputs if o.ticket_id in ids])
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     return summary
 
@@ -136,6 +145,13 @@ def format_summary(s: dict[str, Any]) -> str:
             f"review verdicts       {rev['verdicts']}",
             f"flagged drafts        {rev['flagged_share']}  (flags kept {rev['kept_flags']} of {rev['raw_flags']} raw)",
         ]
+    if s.get("orders"):
+        o = s["orders"]
+        lines += [
+            f"order facts correct   {o['fact_pass']['k']} of {o['fact_pass']['n']} should-answer tickets",
+            f"leaks                 {o['replies_with_leaks']['k']} of {o['replies_with_leaks']['n']} replies",
+            f"facts not in records  {o['replies_with_invented_facts']['k']} of {o['replies_with_invented_facts']['n']} replies",
+        ]
     lines.append("escalation rate by ticket type")
     lines += [f"  {t}".ljust(22) + f"{v['escalated']} (n={v['n']})" for t, v in s["escalation_by_type"].items()]
     return "\n".join(lines)
@@ -144,7 +160,7 @@ def format_summary(s: dict[str, Any]) -> str:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run one system over a ticket split and save outputs and metrics.")
     parser.add_argument("--system", required=True)
-    parser.add_argument("--split", choices=["dev", "test"], default="dev")
+    parser.add_argument("--split", choices=["dev", "test", "orders_dev", "orders_test"], default="dev")
     parser.add_argument("--model", help="override model.chat from config.yaml for this run")
     parser.add_argument("--ids", help="comma-separated ticket ids, for quick checks")
     parser.add_argument("--limit", type=int)
@@ -163,8 +179,8 @@ def main(argv: list[str] | None = None) -> None:
         cfg["model"]["chat"] = args.model
     results_dir = repo_path(cfg["paths"]["eval_results_dir"])
 
-    if args.split == "test":
-        earlier = previous_runs(results_dir, args.system, "test")
+    if args.split.endswith("test"):
+        earlier = previous_runs(results_dir, args.system, args.split)
         if not args.confirm_test:
             sys.exit(f"{len(earlier)} earlier test run(s) of {args.system}. Tune on dev only; add --confirm-test to run on test.")
         print(f"note: {len(earlier)} earlier test run(s) of {args.system}")

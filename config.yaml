@@ -10,6 +10,9 @@ pipeline:
   min_retrieval_score: 0.35
   reviewer_enabled: true
 
+orders:
+  enabled: true
+
 categories: [billing, shipping, returns, account, technical, other]
 
 paths:
@@ -19,3 +22,7 @@ paths:
   chroma_dir: "storage/chroma"
   sqlite_db: "storage/copilot.db"
   eval_results_dir: "backend/eval/results"
+  orders_records: "data/orders/records.json"
+  orders_db: "storage/orders.db"
+  tickets_orders_dev: "data/orders/tickets_dev.jsonl"
+  tickets_orders_test: "data/orders/tickets_test.jsonl"

@@ -9,9 +9,15 @@ def draft(
     ticket: dict[str, Any],
     passages: list[RetrievedPassage],
     completion_fn: CompletionFn | None = None,
+    records: str | None = None,
 ) -> tuple[DraftReply | None, StepRecord]:
+    system = load_prompt("drafter")
+    user = f"{format_passages(passages)}\n\n{format_ticket(ticket['subject'], ticket['body'])}"
+    if records is not None:
+        system = f"{system}\n\n{load_prompt('records')}"
+        user = f"{format_passages(passages)}\n\n{records}\n\n{format_ticket(ticket['subject'], ticket['body'])}"
     messages = [
-        {"role": "system", "content": load_prompt("drafter")},
-        {"role": "user", "content": f"{format_passages(passages)}\n\n{format_ticket(ticket['subject'], ticket['body'])}"},
+        {"role": "system", "content": system},
+        {"role": "user", "content": user},
     ]
     return call_structured(messages, DraftReply, agent="drafter", completion_fn=completion_fn)

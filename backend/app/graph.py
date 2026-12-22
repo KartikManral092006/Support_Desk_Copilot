@@ -5,18 +5,21 @@ from typing import Annotated, Any, Iterator, Literal, TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from app.agents.drafter import draft
+from app.agents.lookup import lookup
 from app.agents.retriever import SearchFn, retrieve, rewrite_query
 from app.agents.reviewer import grounded_flags, review
 from app.agents.triage import triage
 from app.baseline import HOLDING_REPLY
 from app.config import get_config
 from app.llm import CompletionFn
+from app.orders.store import OrderLookup
 from app.schemas import DraftReply, RetrievedPassage, ReviewResult, RunOutput, StepRecord, TriageResult
 
 
 class PipelineState(TypedDict, total=False):
     ticket: dict[str, Any]
     triage: TriageResult | None
+    records: str | None
     query: str | None
     passages: list[RetrievedPassage]
     draft: DraftReply | None
@@ -75,12 +78,17 @@ def build_graph(
     reviewer_enabled: bool,
     completion_fn: CompletionFn | None = None,
     search_fn: SearchFn | None = None,
+    order_lookup: OrderLookup | None = None,
 ):
     pipeline = get_config()["pipeline"]
 
     def triage_node(state: PipelineState) -> dict[str, Any]:
         result, step = triage(state["ticket"], completion_fn)
         return {"triage": result, "steps": [step]}
+
+    def lookup_node(state: PipelineState) -> dict[str, Any]:
+        _, records, step = lookup(state["ticket"], order_lookup)
+        return {"records": records, "steps": [step]}
 
     def retriever_node(state: PipelineState) -> dict[str, Any]:
         rewritten, step = rewrite_query(state["ticket"], state["triage"].summary, completion_fn)
@@ -90,11 +98,11 @@ def build_graph(
         return {"query": rewritten.query, "passages": passages, "steps": [step]}
 
     def drafter_node(state: PipelineState) -> dict[str, Any]:
-        result, step = draft(state["ticket"], state["passages"], completion_fn)
+        result, step = draft(state["ticket"], state["passages"], completion_fn, records=state.get("records"))
         return {"draft": result, "steps": [step]}
 
     def reviewer_node(state: PipelineState) -> dict[str, Any]:
-        result, step = review(state["ticket"], state["passages"], state["draft"], completion_fn)
+        result, step = review(state["ticket"], state["passages"], state["draft"], completion_fn, records=state.get("records"))
         flags = grounded_flags(result.unsupported_claims, state["draft"].reply) if result else []
         return {"review": result, "flags": flags, "steps": [step]}
 
@@ -105,7 +113,12 @@ def build_graph(
     graph.add_node("reviewer", reviewer_node)
     graph.add_node("escalate", lambda state: {})
     graph.add_edge(START, "triage")
-    graph.add_conditional_edges("triage", route_after_triage, {"retriever": "retriever", "escalate": "escalate"})
+    after_triage = "retriever"
+    if order_lookup is not None:
+        graph.add_node("lookup", lookup_node)
+        graph.add_edge("lookup", "retriever")
+        after_triage = "lookup"
+    graph.add_conditional_edges("triage", route_after_triage, {"retriever": after_triage, "escalate": "escalate"})
     graph.add_conditional_edges(
         "retriever",
         partial(route_after_retriever, min_score=pipeline["min_retrieval_score"]),
@@ -121,7 +134,13 @@ def build_graph(
     return graph.compile()
 
 
-def to_run_output(state: PipelineState, ticket: dict[str, Any], reviewer_enabled: bool) -> RunOutput:
+def system_name(reviewer_enabled: bool, orders: bool) -> str:
+    if orders:
+        return "multi_agent_orders"
+    return "multi_agent" if reviewer_enabled else "multi_agent_no_reviewer"
+
+
+def to_run_output(state: PipelineState, ticket: dict[str, Any], reviewer_enabled: bool, orders: bool = False) -> RunOutput:
     triage_result = state.get("triage")
     final_draft = state.get("draft")
     flags = state.get("flags") or []
@@ -129,7 +148,7 @@ def to_run_output(state: PipelineState, ticket: dict[str, Any], reviewer_enabled
     escalated = final_draft is None or not final_draft.answerable or (reviewer_enabled and verdict in (None, "escalate"))
     return RunOutput(
         ticket_id=ticket["id"],
-        system="multi_agent" if reviewer_enabled else "multi_agent_no_reviewer",
+        system=system_name(reviewer_enabled, orders),
         model=get_config()["model"]["chat"],
         category=triage_result.category if triage_result else None,
         urgency=triage_result.urgency if triage_result else None,
@@ -141,6 +160,7 @@ def to_run_output(state: PipelineState, ticket: dict[str, Any], reviewer_enabled
         steps=state["steps"],
         review_verdict=verdict,
         flagged_claims=[] if escalated else flags,
+        records=state.get("records"),
     )
 
 
@@ -150,17 +170,20 @@ def iter_multi_agent(
     reviewer_enabled: bool | None = None,
     completion_fn: CompletionFn | None = None,
     search_fn: SearchFn | None = None,
+    order_lookup: OrderLookup | None = None,
 ) -> Iterator[StepRecord | RunOutput]:
     if reviewer_enabled is None:
         reviewer_enabled = get_config()["pipeline"]["reviewer_enabled"]
-    graph = build_graph(reviewer_enabled=reviewer_enabled, completion_fn=completion_fn, search_fn=search_fn)
+    graph = build_graph(
+        reviewer_enabled=reviewer_enabled, completion_fn=completion_fn, search_fn=search_fn, order_lookup=order_lookup
+    )
     state: PipelineState = {"ticket": ticket, "flags": [], "steps": []}
     seen = 0
     for state in graph.stream(state, stream_mode="values"):
         for step in state["steps"][seen:]:
             yield step
         seen = len(state["steps"])
-    yield to_run_output(state, ticket, reviewer_enabled)
+    yield to_run_output(state, ticket, reviewer_enabled, orders=order_lookup is not None)
 
 
 def run_multi_agent(
@@ -169,8 +192,9 @@ def run_multi_agent(
     reviewer_enabled: bool | None = None,
     completion_fn: CompletionFn | None = None,
     search_fn: SearchFn | None = None,
+    order_lookup: OrderLookup | None = None,
 ) -> RunOutput:
     *_, output = iter_multi_agent(
-        ticket, reviewer_enabled=reviewer_enabled, completion_fn=completion_fn, search_fn=search_fn
+        ticket, reviewer_enabled=reviewer_enabled, completion_fn=completion_fn, search_fn=search_fn, order_lookup=order_lookup
     )
     return output

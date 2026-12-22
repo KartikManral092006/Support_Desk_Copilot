@@ -22,6 +22,7 @@ FINAL_EVENT = {"awaiting_human": "awaiting_human", "error": "error"}
 class TicketIn(BaseModel):
     subject: str = ""
     body: str
+    sender_email: str | None = None
 
 
 class DecisionIn(BaseModel):
@@ -32,7 +33,7 @@ class DecisionIn(BaseModel):
 @router.post("/tickets", status_code=202)
 def create_ticket(ticket: TicketIn, request: Request, conn: Conn) -> dict[str, str]:
     try:
-        created = create_ticket_run(conn, ticket.subject, ticket.body)
+        created = create_ticket_run(conn, ticket.subject, ticket.body, sender_email=ticket.sender_email)
     except InvalidTicket as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     request.app.state.start_run(created["run_id"])

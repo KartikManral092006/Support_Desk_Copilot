@@ -14,16 +14,18 @@ def review(
     passages: list[RetrievedPassage],
     draft: DraftReply,
     completion_fn: CompletionFn | None = None,
+    records: str | None = None,
 ) -> tuple[ReviewResult | None, StepRecord]:
-    content = "\n\n".join(
-        [
-            format_passages(passages),
-            format_ticket(ticket["subject"], ticket["body"]),
-            f"Draft reply to check:\n{draft.reply}",
-        ]
-    )
+    parts = [format_passages(passages)]
+    if records is not None:
+        parts.append(records)
+    parts += [format_ticket(ticket["subject"], ticket["body"]), f"Draft reply to check:\n{draft.reply}"]
+    content = "\n\n".join(parts)
+    system = load_prompt("reviewer")
+    if records is not None:
+        system = f"{system}\n\n{load_prompt('records_review')}"
     messages = [
-        {"role": "system", "content": load_prompt("reviewer")},
+        {"role": "system", "content": system},
         {"role": "user", "content": content},
     ]
     return call_structured(messages, ReviewResult, agent="reviewer", completion_fn=completion_fn)

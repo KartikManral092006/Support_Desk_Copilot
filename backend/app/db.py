@@ -93,17 +93,21 @@ def _migrate(conn: sqlite3.Connection) -> None:
     if "passages_json" not in columns:
         conn.execute("ALTER TABLE runs ADD COLUMN passages_json TEXT")
         conn.commit()
+    ticket_columns = {row["name"] for row in conn.execute("PRAGMA table_info(tickets)")}
+    if "sender_email" not in ticket_columns:
+        conn.execute("ALTER TABLE tickets ADD COLUMN sender_email TEXT")
+        conn.commit()
 
 
 ACTIVE_STATUSES = ("queued", "running")
 FINAL_STATUSES = ("awaiting_human", "escalated", "error", "approved", "edited")
 
 
-def insert_ticket(conn: sqlite3.Connection, ticket_id: str, subject: str, body: str) -> None:
+def insert_ticket(conn: sqlite3.Connection, ticket_id: str, subject: str, body: str, sender_email: str | None = None) -> None:
     with conn:
         conn.execute(
-            "INSERT INTO tickets (id, subject, body, status, created_at) VALUES (?, ?, ?, 'queued', ?)",
-            (ticket_id, subject, body, now()),
+            "INSERT INTO tickets (id, subject, body, status, created_at, sender_email) VALUES (?, ?, ?, 'queued', ?, ?)",
+            (ticket_id, subject, body, now(), sender_email),
         )
 
 
@@ -148,7 +152,7 @@ def run_state(conn: sqlite3.Connection, run_id: str) -> dict[str, Any] | None:
 
 
 def ticket_text(conn: sqlite3.Connection, ticket_id: str) -> dict[str, Any] | None:
-    return _row(conn.execute("SELECT id, subject, body FROM tickets WHERE id = ?", (ticket_id,)).fetchone())
+    return _row(conn.execute("SELECT id, subject, body, sender_email FROM tickets WHERE id = ?", (ticket_id,)).fetchone())
 
 
 def insert_step(conn: sqlite3.Connection, run_id: str, seq: int, step: StepRecord) -> None:
