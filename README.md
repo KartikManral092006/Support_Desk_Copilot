@@ -12,7 +12,7 @@ Full plan, hypotheses and evaluation design: [PROJECT_PLAN.md](PROJECT_PLAN.md).
 | 1 - Data | done: 28 KB articles, 150 tickets (30 dev / 120 test, frozen); labels still need a human read-through, T084 and T119 especially |
 | 2 - Baseline + eval harness | done: baseline run on dev and once on test |
 | 3 - Multi-agent pipeline | done: triage, retriever, drafter, advisory reviewer; steps logged to SQLite; pauses for a human decision |
-| 4 - Evaluation and failure analysis | in progress: baseline, pipeline and no-reviewer ablation run once each on test; variance check done (three dev runs identical); groundedness sheet and failure worksheet ready but not yet filled in; scoring script ready |
+| 4 - Evaluation and failure analysis | in progress: baseline, pipeline and no-reviewer ablation run once each on test; variance check done (three dev runs identical); failure analysis done (categories assigned with AI assistance, not yet checked by the author); groundedness labels not yet made; the planned fix round was dropped (see Failure analysis) |
 | 5 - Backend API | done: tickets, live step events (SSE), human decisions, config, eval summary |
 | 6 - Frontend | done: overview dashboard, ticket list and board with a preview pane, ticket review, evaluation dashboard, settings (optional landing page not built) |
 | 7 - Model comparison and delivery | not started: paid-model runs are optional and not done (no API key); results write-up, demo video and report to do |
@@ -121,6 +121,34 @@ How to read these numbers:
 - Citation ids the model wrapped in brackets are matched to the passage they name ([dev log](docs/dev_log.md), "Citation ids in brackets").
 - The T119 label is still under review; every system escalated it.
 - Saved runs: `backend/eval/results/20261221-165037_baseline_test_*`, `20261221-180050_multi_agent_no_reviewer_test_*` and `20261221-171529_multi_agent_test_*`. The Evaluation page shows them ticket by ticket.
+
+## Failure analysis (test set)
+
+Every test ticket that a system routed wrongly was read and given one category, the earliest cause in the pipeline ([backend/eval/failures/](backend/eval/failures/)). The categories were assigned with an AI assistant (Claude), starting from rule-based suggestions; 4 of 87 differ from the suggestion, with the reason in `notes`. The author has not checked them yet.
+
+| Error | Category | Baseline | Pipeline, no reviewer | Pipeline |
+|---|---|---|---|---|
+| missed | wrong triage (an escalation rule was missed) | 1 | 1 | 1 |
+| missed | unsupported claim (answered a topic the docs do not cover) | 12 | 2 | 1 |
+| missed | reviewer missed it | 0 | 0 | 1 |
+| false alarm | wrong triage (escalated before any search) | 0 | 6 | 6 |
+| false alarm | missed retrieval (the answering passage was not retrieved) | 3 | 8 | 9 |
+| false alarm | over-escalation (the passage was retrieved, escalated anyway) | 17 | 8 | 11 |
+| | total | 33 | 25 | 29 |
+
+The most common failures, with one example each:
+
+- **Baseline: answering what it should escalate.** Asked how many watts the SmartKettle draws (T078), it replied "it pulls 1500 watts"; no article gives a wattage. 12 of its 13 missed escalations are of this kind. Each pipeline has 2, the reviewer's included; the drafter is asked whether the passages answer the ticket before it writes a reply ([dev log](docs/dev_log.md), pipeline v4).
+- **Over-escalation, in every system.** A customer whose iPhone runs iOS 15.8 cannot install the app (T099). All three systems retrieved the passage saying the app needs iOS 16 or later, and all three escalated. For the pipeline, 8 of these come from the drafter marking a ticket unanswerable and 3 from the reviewer (T022, T051, T106).
+- **Missed retrieval, mostly in the pipeline.** For a birthday code rejected on a final-sale item (T150), the rewritten query "birthday code for clearance linen sheets not working" returned checkout and billing passages instead of the promo-code article, so the drafter escalated. This is the retrieval gap in the results table: 0.77 for the rewritten query against 0.95 for the raw ticket text. In one case (T089) the rewriter copied the words "Triage summary" into the query.
+- **Triage escalating answerable tickets (pipeline only).** Two pending charges of $62.15 (T132) are covered by the duplicate-charges article, but triage escalated before any search. Its summary reads "charged twice for an order they believe they did not place": it misread the ticket as fraud, which is an escalation rule.
+
+The plan (Phase 4) called for one round of fixes on the largest category and a second test run. It was dropped on 22 December 2026, before any change was tried, for two reasons:
+
+- The largest pipeline category, over-escalation, has no single cause: the drafter and the reviewer both contribute, on different tickets.
+- The clearest fix, searching with the raw ticket as well as the rewritten query, would need another test-set run. The version 2 regression check in [PROJECT_PLAN.md](PROJECT_PLAN.md) section 15 already uses one, and the groundedness labels describe the runs reported here.
+
+Searching with both queries is left as the first thing to try next.
 
 ## Limitations
 

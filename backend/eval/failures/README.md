@@ -12,6 +12,10 @@ A routing error is either:
 | `worksheet.md` | One section per ticket: the ticket and its gold label, what each system did, and the evidence (triage output, search query, passages, draft, reviewer flags). |
 | `failures.csv` | One row per failure: ticket, system, error, what escalated it, a suggested category, and blank `category` and `notes` columns for you. |
 
+## Who categorised the failures
+
+On 22 December 2026 the `category` and `notes` columns were filled in with an AI assistant (Claude), reading each ticket's evidence in `worksheet.md`. The suggested category was kept for 83 of 87 rows; the 4 changes explain themselves in `notes`. The project's author has not checked them yet. Change any category you disagree with and rerun `python -m eval.score_labels`.
+
 ## How to fill it in
 
 Read the ticket's section in `worksheet.md`, decide what caused the failure, and write one category in `category`. If more than one thing went wrong, pick the earliest cause in the pipeline and put the rest in `notes`. The multi-agent systems with and without the reviewer share every step except the reviewer, so a ticket that both got wrong usually has the same cause in both rows.

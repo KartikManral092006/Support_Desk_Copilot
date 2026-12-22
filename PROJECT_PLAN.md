@@ -351,9 +351,9 @@ Week 4:
 
 - [x] Run the experiment matrix (Section 9.2) on the test set with the local model.
 - [ ] Hand-label groundedness on a 50-ticket sample for each system (Section 9.3).
-- [ ] Read every failed ticket and assign a failure category: wrong triage, missed retrieval, unsupported claim, reviewer missed it, over-escalation, invalid output.
-- [ ] Make one round of fixes based on the largest failure category, using the dev set to tune.
-- [ ] Re-run on the test set once and report both before and after.
+- [x] Read every failed ticket and assign a failure category: wrong triage, missed retrieval, unsupported claim, reviewer missed it, over-escalation, invalid output. Done with AI assistance on 22 December 2026, not yet checked by the author; see `backend/eval/failures/README.md`.
+- [ ] Make one round of fixes based on the largest failure category, using the dev set to tune. Dropped on 22 December 2026; the reasons are in the README under "Failure analysis".
+- [ ] Re-run on the test set once and report both before and after. Dropped with the fix round.
 
 **Done when:** you have a filled results table, a failure breakdown, and a short written answer to H1–H3.
 
