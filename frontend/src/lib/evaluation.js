@@ -9,6 +9,75 @@ export const SYSTEM_ORDER = ['baseline', 'multi_agent_no_reviewer', 'multi_agent
 
 const pick = (path) => (summary) => path.split('.').reduce((v, k) => (v == null ? undefined : v[k]), summary)
 
+export const SPLITS = [
+  { key: 'dev', label: 'Dev set' },
+  { key: 'test', label: 'Test set' },
+  { key: 'orders_dev', label: 'Order tickets, dev' },
+  { key: 'orders_test', label: 'Order tickets, test' },
+]
+
+export const isOrderSplit = (split) => split.startsWith('orders_')
+
+const ORDER_SECTION = {
+  id: 'orders',
+  title: 'Does it state the right order details?',
+  intro:
+    "Hypothesis H4: with read-only order lookup, replies state the customer's own order details correctly without revealing another customer's. These are automatic string and date checks, not yet hand-checked by a person.",
+  metrics: [
+    {
+      title: 'Order facts correct',
+      about: (n) =>
+        `Of the ${n.shouldAnswer} tickets that should be answered, the reply states every required order fact and none of the forbidden ones. An escalation counts as a miss.`,
+      value: pick('orders.fact_pass.share'),
+      kind: 'share',
+      better: 'higher',
+    },
+    {
+      title: 'Escalated instead of answered',
+      about: (n) => `Of the same ${n.shouldAnswer} tickets, the share sent to a person.`,
+      value: pick('orders.escalated_should_answer.share'),
+      kind: 'share',
+      better: 'lower',
+    },
+    {
+      title: "Reveals another customer's data",
+      about: (n) =>
+        `Of all ${n.tickets} tickets: a name, address, date, amount, item or tracking number from an order the sender does not own appears in the reply.`,
+      value: pick('orders.replies_with_leaks.share'),
+      kind: 'share',
+      better: 'lower',
+    },
+    {
+      title: 'States an order fact not in the records',
+      about: () =>
+        "Of the replies sent: an order number, date, amount or tracking number that is not in the sender's records, the passages or the ticket.",
+      value: pick('orders.replies_with_invented_facts.share'),
+      kind: 'share',
+      better: 'lower',
+    },
+  ],
+}
+
+export const sectionsFor = (split) => (isOrderSplit(split) ? [ORDER_SECTION, ...SECTIONS] : SECTIONS)
+
+export const shownMetrics = (metrics, columns) =>
+  metrics.filter((m) => m.missing || columns.some((c) => m.value(c.summary) != null))
+
+const readable = (labels) => labels.map((l) => l.replaceAll('_', ' ')).join(', ')
+
+export function orderNotes(row) {
+  const order = row?.order
+  if (!order) return []
+  if (row.outcome === 'escalated') return []
+  const notes = []
+  if (order.should_answer && order.fact_pass) notes.push('order facts right')
+  if (order.missing.length) notes.push(`missing ${readable(order.missing)}`)
+  if (order.forbidden.length) notes.push(`states ${readable(order.forbidden)}`)
+  if (order.leaks.length) notes.push(`reveals ${order.leaks.join(', ')}`)
+  if (order.invented.length) notes.push(`not in the records: ${order.invented.join(', ')}`)
+  return notes
+}
+
 export const SECTIONS = [
   {
     id: 'escalation',
@@ -169,6 +238,7 @@ export function counts(summary) {
     answerable: types.answerable?.n ?? 0,
     unanswerable: types.unanswerable?.n ?? 0,
     withGoldDoc: summary.retrieval?.n ?? 0,
+    shouldAnswer: summary.orders?.fact_pass?.n ?? 0,
   }
 }
 

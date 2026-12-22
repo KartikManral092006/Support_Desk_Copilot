@@ -283,5 +283,31 @@ def test_eval_run_tickets_joins_outputs_with_gold_labels(client, monkeypatch, tm
     assert body["system"] == "multi_agent" and body["split"] == "dev"
     assert [(t["id"], t["outcome"]) for t in body["tickets"]] == [("T1", "flagged"), ("T2", "escalated")]
     assert body["tickets"][1]["escalation_reason"] == "triage"
+    assert "order" not in body["tickets"][0]
     for bad in ["20260101-000000_nope", "..", "notarun", "20260101-000000_multi_agent_dev_m%2F..%2F.."]:
         assert client.get(f"/api/eval/runs/{bad}/tickets").status_code == 404
+
+
+def test_order_runs_are_listed_with_their_order_scores(client, monkeypatch, tmp_path):
+    from app.schemas import RunOutput
+    results = tmp_path / "results"
+    run = results / "20260101-000000_multi_agent_orders_orders_test_m"
+    run.mkdir(parents=True)
+    run.joinpath("run.json").write_text(json.dumps({"system": "multi_agent_orders", "split": "orders_test", "ticket_ids": ["O1"]}))
+    score = {"ticket": "O1", "type": "status", "should_answer": True, "escalated": False, "fact_pass": False,
+             "missing": ["latest_estimate"], "forbidden": [], "leaks": [], "invented": ["2026-12-30"]}
+    run.joinpath("summary.json").write_text(json.dumps({"n_tickets": 1, "orders": {"tickets": [score]}}))
+    output = RunOutput(ticket_id="O1", system="multi_agent_orders", model="m", category="shipping", urgency="low",
+                       escalated=False, escalation_reason=None, reply="r", cited_chunk_ids=[], passages=[], steps=[])
+    run.joinpath("outputs.jsonl").write_text(output.model_dump_json() + "\n")
+    gold = tmp_path / "tickets_orders_test.jsonl"
+    gold.write_text(json.dumps({"id": "O1", "subject": "where", "category": "shipping", "urgency": "low",
+                                "gold_doc_ids": [], "should_escalate": False, "type": "status"}) + "\n")
+    monkeypatch.setitem(get_config()["paths"], "eval_results_dir", str(results))
+    monkeypatch.setitem(get_config()["paths"], "tickets_orders_test", str(gold))
+
+    assert [r["system"] for r in client.get("/api/eval/summary?split=orders_test").json()["runs"]] == ["multi_agent_orders"]
+    assert client.get("/api/eval/summary?split=test").json()["runs"] == []
+    row = client.get("/api/eval/runs/20260101-000000_multi_agent_orders_orders_test_m/tickets").json()["tickets"][0]
+    assert row["order"] == {"should_answer": True, "fact_pass": False, "missing": ["latest_estimate"], "forbidden": [],
+                            "leaks": [], "invented": ["2026-12-30"]}

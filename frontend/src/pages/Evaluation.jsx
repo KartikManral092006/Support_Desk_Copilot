@@ -8,25 +8,33 @@ import { OutcomeGrid, OutcomeLegend } from '@/components/eval/OutcomeGrid'
 import { ResultsTable } from '@/components/eval/ResultsTable'
 import { TicketTable } from '@/components/eval/TicketTable'
 import { api } from '@/lib/api'
-import { SECTIONS, SYSTEM_NAME, SYSTEM_ORDER, counts, defaultSelection, runLabel, runTime, shortModel } from '@/lib/evaluation'
+import {
+  SPLITS,
+  SYSTEM_NAME,
+  SYSTEM_ORDER,
+  counts,
+  defaultSelection,
+  isOrderSplit,
+  runLabel,
+  runTime,
+  sectionsFor,
+  shortModel,
+  shownMetrics,
+} from '@/lib/evaluation'
 import { EASE, SPRING } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 
-const SPLITS = [
-  { key: 'dev', label: 'Dev set' },
-  { key: 'test', label: 'Test set' },
-]
-
 export function EvaluationRoute() {
   const [params, setParams] = useSearchParams()
-  const split = params.get('split') === 'test' ? 'test' : 'dev'
+  const asked = params.get('split')
+  const split = SPLITS.some((s) => s.key === asked) ? asked : 'dev'
   return (
     <PageBody>
       <PageHeader
         title="Evaluation"
         description="How each system did on the labelled tickets, read from the saved runs in backend/eval/results."
       />
-      <nav aria-label="Ticket split" className="mt-6 flex gap-1 border-b">
+      <nav aria-label="Ticket split" className="mt-6 flex gap-1 overflow-x-auto border-b">
         {SPLITS.map((s) => (
           <button
             key={s.key}
@@ -34,7 +42,7 @@ export function EvaluationRoute() {
             aria-current={s.key === split ? 'page' : undefined}
             onClick={() => setParams(s.key === 'dev' ? {} : { split: s.key }, { replace: true })}
             className={cn(
-              'relative px-3 py-2.5 text-sm transition-colors',
+              'relative px-3 py-2.5 text-sm whitespace-nowrap transition-colors',
               s.key === split ? 'font-semibold text-ink' : 'text-ink-soft hover:text-ink',
             )}
           >
@@ -67,8 +75,10 @@ const JUMPS = [
   { id: 'numbers', label: 'All numbers' },
 ]
 
-function SectionNav() {
-  const [current, setCurrent] = useState(JUMPS[0].id)
+const ORDER_JUMPS = [JUMPS[0], { id: 'orders', label: 'Order facts' }, ...JUMPS.slice(1)]
+
+function SectionNav({ jumps }) {
+  const [current, setCurrent] = useState(jumps[0].id)
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -78,12 +88,12 @@ function SectionNav() {
       },
       { rootMargin: '-120px 0px -65% 0px' },
     )
-    JUMPS.forEach((j) => {
+    jumps.forEach((j) => {
       const el = document.getElementById(`sec-${j.id}`)
       if (el) observer.observe(el)
     })
     return () => observer.disconnect()
-  }, [])
+  }, [jumps])
 
   return (
     <nav
@@ -91,7 +101,7 @@ function SectionNav() {
       className="sticky top-14 z-20 -mx-4 border-b bg-sheet/70 px-4 backdrop-blur-xl backdrop-saturate-150 md:-mx-8 md:px-8"
     >
       <ol className="flex gap-1 overflow-x-auto py-2">
-        {JUMPS.map((j) => (
+        {jumps.map((j) => (
           <li key={j.id}>
             <a
               href={`#sec-${j.id}`}
@@ -166,11 +176,12 @@ function Evaluation({ split }) {
   if (!runs.length) return <NoRuns split={split} />
 
   const n = counts(columns[0]?.summary)
+  const sections = sectionsFor(split)
   const loadingRows = columns.some((c) => !(c.folder in rowsByFolder))
 
   return (
     <>
-    <SectionNav />
+    <SectionNav jumps={isOrderSplit(split) ? ORDER_JUMPS : JUMPS} />
     <div className="mt-6 grid grid-cols-1 gap-6">
       <motion.section id="sec-runs" aria-labelledby="runs-heading" className="tile scroll-mt-32 p-5 md:p-7" {...REVEAL}>
         <h2 id="runs-heading" className="text-xl font-semibold">Runs compared</h2>
@@ -178,7 +189,7 @@ function Evaluation({ split }) {
         <RunPicker runs={runs} selection={selection} onChange={setSelection} columns={columns} />
       </motion.section>
 
-      {SECTIONS.map((section) => (
+      {sections.map((section) => (
         <motion.section
           key={section.id}
           id={`sec-${section.id}`}
@@ -200,7 +211,7 @@ function Evaluation({ split }) {
           )}
 
           <div className="mt-8 grid gap-x-10 gap-y-8 md:grid-cols-2 xl:grid-cols-3">
-            {section.metrics.map((metric) => (
+            {shownMetrics(section.metrics, columns).map((metric) => (
               <MetricPanel key={metric.title} metric={metric} columns={columns} n={n} />
             ))}
           </div>
@@ -234,7 +245,7 @@ function Evaluation({ split }) {
       <motion.section id="sec-numbers" aria-labelledby="numbers-heading" className="tile scroll-mt-32 p-5 md:p-7" {...REVEAL}>
         <h2 id="numbers-heading" className="text-xl font-semibold">All numbers</h2>
         <p className="mt-1 mb-5 max-w-[68ch] text-ink-soft">The same results as a table, with the raw escalation counts.</p>
-        <ResultsTable columns={columns} n={n} />
+        <ResultsTable sections={sections} columns={columns} n={n} />
       </motion.section>
     </div>
     </>
@@ -246,7 +257,7 @@ function Caution({ split, n }) {
   const swing = n.shouldEscalate ? Math.round(100 / n.shouldEscalate) : null
   return (
     <p className="mt-2 max-w-[72ch] text-ink-soft">
-      {split === 'dev'
+      {split.endsWith('dev')
         ? 'These are dev-set results. The systems were tuned on these same tickets (see docs/dev_log.md), so treat the numbers as optimistic. '
         : 'These are held-out test-set results. Each system should be run on this set once, with no tuning afterwards. '}
       {swing && `Only ${n.shouldEscalate} of ${n.tickets} tickets should escalate, so one ticket moves escalation recall by ${swing} points.`}
@@ -305,21 +316,23 @@ function RunPicker({ runs, selection, onChange, columns }) {
 }
 
 function NoRuns({ split }) {
+  const label = SPLITS.find((s) => s.key === split)?.label.toLowerCase()
+  const systems = isOrderSplit(split) ? ['multi_agent', 'multi_agent_orders'] : SYSTEM_ORDER.filter((s) => s !== 'multi_agent_orders')
+  const isTest = split.endsWith('test')
   return (
     <div className="mt-8">
-      <p className="font-semibold">No {split === 'test' ? 'test-set' : 'dev-set'} runs yet.</p>
-      {split === 'test' ? (
+      <p className="font-semibold">No runs on the {label} yet.</p>
+      {isTest ? (
         <>
-          <p className="mt-2 max-w-[68ch] text-ink-soft">
-            Run each system once on the test set, after the label read-through. From backend/:
-          </p>
+          <p className="mt-2 max-w-[68ch] text-ink-soft">Run each system once on these tickets, after tuning is finished. From backend/:</p>
           <pre className="mt-3 w-fit max-w-full overflow-x-auto rounded-md border bg-sheet p-4 font-mono text-sm">
-            {SYSTEM_ORDER.map((s) => `python -m eval.run_eval --system ${s} --split test --confirm-test`).join('\n')}
+            {systems.map((s) => `python -m eval.run_eval --system ${s} --split ${split} --confirm-test`).join('\n')}
           </pre>
         </>
       ) : (
         <p className="mt-2 text-ink-soft">
-          From backend/, run: <code className="font-mono text-sm">python -m eval.run_eval --system baseline --split dev</code>
+          From backend/, run:{' '}
+          <code className="font-mono text-sm">python -m eval.run_eval --system {systems[systems.length - 1]} --split {split}</code>
         </p>
       )}
     </div>

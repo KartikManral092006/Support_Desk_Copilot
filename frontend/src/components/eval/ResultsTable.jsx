@@ -1,11 +1,11 @@
-import { SECTIONS, formatValue } from '@/lib/evaluation'
+import { formatValue, shownMetrics } from '@/lib/evaluation'
 
 function confusionCounts(part) {
   if (!part) return null
   return `TP ${part.tp}, FP ${part.fp}, FN ${part.fn}, TN ${part.tn}`
 }
 
-export function ResultsTable({ columns, n }) {
+export function ResultsTable({ sections, columns, n }) {
   const extra = [
     { title: 'Escalation counts', render: (s) => confusionCounts(s.escalation) },
     { title: 'Escalated or flagged counts', render: (s) => confusionCounts(s.needs_attention) },
@@ -27,7 +27,7 @@ export function ResultsTable({ columns, n }) {
           </tr>
         </thead>
         <tbody className="divide-y">
-          {SECTIONS.flatMap((section) => section.metrics).map((metric) => (
+          {sections.flatMap((section) => shownMetrics(section.metrics, columns)).map((metric) => (
             <tr key={metric.title}>
               <th scope="row" className="px-3 py-2 text-left font-normal">
                 {metric.title}

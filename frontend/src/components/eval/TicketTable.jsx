@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { OutcomeMark } from '@/components/eval/OutcomeGrid'
-import { REASON, verdict } from '@/lib/evaluation'
+import { REASON, orderNotes, verdict } from '@/lib/evaluation'
 import { capitalize } from '@/lib/labels'
 import { cn } from '@/lib/utils'
 
@@ -12,6 +12,7 @@ function OutcomeCell({ row }) {
   if (row.outcome === 'flagged') details.push(`${row.flags} ${row.flags === 1 ? 'claim' : 'claims'}`)
   if (row.category && row.category !== row.gold_category) details.push(`triage said ${row.category}`)
   if (!row.category && row.gold_category) details.push('no category')
+  details.push(...orderNotes(row))
   return (
     <td className="px-3 py-2.5 align-top">
       <span className="flex items-center gap-2">

@@ -19,6 +19,7 @@ from eval.run_eval import load_tickets, read_outputs
 router = APIRouter(prefix="/api")
 Conn = Annotated[sqlite3.Connection, Depends(get_conn)]
 RUN_FOLDER = re.compile(r"\d{8}-\d{6}_[A-Za-z0-9._-]+")
+ORDER_SCORE_FIELDS = ("should_answer", "fact_pass", "missing", "forbidden", "leaks", "invented")
 
 
 class ModelIn(BaseModel):
@@ -113,7 +114,7 @@ def eval_results_dir():
 
 
 @router.get("/eval/summary")
-def eval_summary(split: Annotated[str | None, Query(pattern="^(dev|test)$")] = None) -> dict[str, list[dict[str, Any]]]:
+def eval_summary(split: Annotated[str | None, Query(pattern="^(dev|test|orders_dev|orders_test)$")] = None) -> dict[str, list[dict[str, Any]]]:
     results_dir = eval_results_dir()
     runs = []
     for folder in sorted(results_dir.glob("*/"), reverse=True):
@@ -147,4 +148,10 @@ def eval_run_tickets(folder: str) -> dict[str, Any]:
     wanted = set(meta.get("ticket_ids") or [t["id"] for t in tickets])
     outputs = read_outputs(run_dir / "outputs.jsonl")
     rows = ticket_outcomes([t for t in tickets if t["id"] in wanted], outputs)
+    summary_path = run_dir / "summary.json"
+    if summary_path.exists():
+        scores = {s["ticket"]: s for s in (json.loads(summary_path.read_text()).get("orders") or {}).get("tickets", [])}
+        for row in rows:
+            if row["id"] in scores:
+                row["order"] = {k: scores[row["id"]][k] for k in ORDER_SCORE_FIELDS}
     return {"folder": folder, "system": meta.get("system"), "split": meta.get("split"), "tickets": rows}
