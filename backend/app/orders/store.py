@@ -83,6 +83,15 @@ def add_business_days(d: date, n: int) -> date:
     return d
 
 
+def business_days_between(start: date, end: date) -> int:
+    n, d = 0, start
+    while d < end:
+        d += timedelta(days=1)
+        if d.weekday() < 5:
+            n += 1
+    return n
+
+
 def derived_dates(order: dict[str, Any], now: datetime) -> dict[str, str]:
     out: dict[str, str] = {}
     shipment = order.get("shipment") or {}
@@ -94,13 +103,16 @@ def derived_dates(order: dict[str, Any], now: datetime) -> dict[str, str]:
     if shipment.get("delivered_at"):
         delivered = date.fromisoformat(shipment["delivered_at"][:10])
         out["last_day_to_return"] = (delivered + timedelta(days=30)).isoformat()
+        out["return_window_open"] = "yes" if now.date() <= delivered + timedelta(days=30) else "no"
         out["last_day_for_price_adjustment"] = (delivered + timedelta(days=7)).isoformat()
+        out["price_adjustment_window_open"] = "yes" if now.date() <= delivered + timedelta(days=7) else "no"
         out["last_day_to_claim_missing_package"] = (delivered + timedelta(days=30)).isoformat()
         hours = (now - datetime.fromisoformat(shipment["delivered_at"])).total_seconds() / 3600
         out["hours_since_marked_delivered"] = str(int(hours))
     elif shipment:
         latest = date.fromisoformat(shipment["estimated_delivery_to"])
         out["counts_as_lost_after"] = add_business_days(latest, 7).isoformat()
+        out["business_days_past_estimate"] = str(business_days_between(latest, now.date()))
         if shipment["status"] == "label created":
             hours = (now - datetime.fromisoformat(shipment["label_created_at"])).total_seconds() / 3600
             out["hours_at_label_created"] = str(int(hours))
