@@ -233,7 +233,7 @@ curl -X POST localhost:8000/api/runs/<run_id>/decision -H 'Content-Type: applica
 
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `/api/tickets` | Create a ticket and queue a run; returns `ticket_id` and `run_id` |
+| POST | `/api/tickets` | Create a ticket and queue a run; returns `ticket_id` and `run_id`. Optional `sender_email` turns on the order lookup for this ticket |
 | GET | `/api/tickets` | List tickets with status, category and urgency |
 | GET | `/api/tickets/{ticket_id}` | Ticket with its latest run, steps, draft, flags and decision |
 | GET | `/api/runs/{run_id}/events` | Server-sent events: `step_finished`, then `awaiting_human`, `run_finished` or `error` |
@@ -268,6 +268,37 @@ A ticket's page shows the customer message, each agent step as it finishes, the 
 The Evaluation page reads the saved runs in `backend/eval/results`. By default it compares the latest run of each system on the chosen split; any column can be switched to another run. It shows each ticket's routing outcome, the metrics behind H1 and H3, the triage confusion matrix, a ticket-by-ticket table for failure analysis, and every number as a table.
 
 The Settings page switches the chat model for new tickets, from the models pulled in Ollama or a paid provider whose key is in `.env`. The switch lasts until the API restarts, and evaluation runs are not affected by it (use `--model` with `run_eval`). Pipeline settings are shown read-only, because changing them would make evaluation runs incomparable.
+
+## Order lookup (version 2)
+
+Version 2 adds read-only access to customer and order records ([PROJECT_PLAN.md](PROJECT_PLAN.md), section 15). The records are synthetic: 40 made-up customers and 120 orders in [data/orders/](data/orders/), with the store's clock fixed at 15 December 2026, 10:00 Eastern so that answers about dates are reproducible.
+
+How it works:
+
+- A ticket can carry the sender's email address: the **Customer email** field in the web app, or `sender_email` in `POST /api/tickets`.
+- After triage, a lookup step finds order numbers in the ticket (`FG-12345`) and fetches only the orders that belong to that email. The ownership check is a database query, not an instruction to the model, so text in a ticket cannot change it.
+- An order number that is not on the sender's account is reported the same way whether it does not exist or belongs to someone else, so a reply cannot reveal that another customer's order exists.
+- The drafter and the reviewer get the records as a separate block next to the passages. The lookup works out dates such as the last day to return, so the model copies dates instead of calculating them. Fields the customer wrote, such as the delivery note, are quoted and labelled as data.
+- A ticket without an email address runs exactly as in version 1: the prompts are byte-for-byte the same (`tests/test_orders.py`).
+- The ticket page shows the lookup as its own step, with the records the drafter saw.
+
+Try it with a customer from the synthetic records, for example:
+
+```bash
+curl -X POST localhost:8000/api/tickets -H 'Content-Type: application/json' \
+     -d '{"sender_email": "liam.takahashi67@example.com", "subject": "where is my order", "body": "Where is FG-77046?"}'
+```
+
+The order database (`storage/orders.db`) is built from `data/orders/records.json` the first time it is needed, and rebuilt when that file changes. Set `orders.enabled: false` in `config.yaml` to run version 1.
+
+Evaluation on the order tickets:
+
+```bash
+cd backend
+python -m eval.run_eval --system multi_agent --split orders_dev          # version 1, no records
+python -m eval.run_eval --system multi_agent_orders --split orders_dev   # version 2
+python -m eval.order_metrics <v1 run folder> <v2 run folder>              # paired comparison
+```
 
 ## Switching models
 
