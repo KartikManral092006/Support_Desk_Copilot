@@ -31,7 +31,10 @@ A support agent at a small organisation who handles dozens of tickets a day. The
 
 ### 1.4 Hypotheses (write these down before running any evaluation)
 
-- **H1:** The reviewer step reduces the share of replies containing unsupported claims, compared with a single-prompt baseline.
+- **H1 (original):** The reviewer step reduces the share of replies containing unsupported claims, compared with a single-prompt baseline.
+- **H1, revised on 22 December 2026, before any groundedness labels were made:** the reviewer was built as advisory (it flags claims but never rewrites a draft), so the original H1 cannot be tested as written. It is split in two:
+  - **H1a:** Among replies that reach a person, the pipeline's are fully supported by their cited passages more often than the baseline's, on the same 50 test tickets (paired, exact McNemar test). The pipeline wrote identical replies with and without the reviewer on all 50 tickets, so H1a covers both.
+  - **H1b:** The reviewer's flags pick out the replies a human labels as containing unsupported claims. Reported as flag recall and precision with 95% Wilson intervals; no pass mark is set in advance.
 - **H2:** The multi-agent pipeline on a small local model narrows the quality gap to a paid model running the baseline.
 - **H3:** The escalation path catches most tickets that cannot be answered from the help docs.
 
@@ -454,6 +457,7 @@ Hold these constant across every cell: test tickets, knowledge base, embedding m
 3. Hide which system produced each reply while labelling, to avoid bias.
 4. If a classmate can label 15 of them independently, report how often you agree.
 5. An LLM judge is optional. If you use one, report its agreement with your human labels before trusting it.
+6. For H1b, compare the reviewer's flags with the labels: a reply counts as a problem if it is labelled partly supported or unsupported.
 
 ### 9.4 Variance
 

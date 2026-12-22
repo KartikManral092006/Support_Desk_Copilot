@@ -111,7 +111,7 @@ Paired comparisons on the same 120 tickets (exact McNemar test):
 Where the hypotheses stand:
 
 - **H3** (escalation catches most unanswerable tickets): supported on this test set, 22 of 24 for the pipeline against 11 of 24 for the baseline. The gain comes from triage and the drafter, not the reviewer.
-- **H1** (the reviewer reduces unsupported claims): waiting for the blind groundedness labels in `backend/eval/groundedness/`. The reviewer is advisory: it flags a draft but does not change it.
+- **H1a** (the pipeline's replies are fully supported more often than the baseline's) and **H1b** (the reviewer's flags match human labels): waiting for the blind groundedness labels in `backend/eval/groundedness/`. H1 was split on 22 December 2026, before labelling, because the reviewer is advisory: it flags a draft but does not change it, so it cannot reduce unsupported claims by itself.
 - **H2** (closing the gap to a paid model): not tested; no paid model has been run.
 
 How to read these numbers:
