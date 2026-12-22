@@ -29,6 +29,8 @@ A support agent at a small organisation who handles dozens of tickets a day. The
 4. Reviews the draft against the passages and either approves, asks for a revision, or escalates.
 5. Shows the human the draft, the evidence, and each agent step.
 
+As built, step 4 is different: the reviewer flags claims for the human and never sends a draft back for revision. See Section 2.8.
+
 ### 1.4 Hypotheses (write these down before running any evaluation)
 
 - **H1 (original):** The reviewer step reduces the share of replies containing unsupported claims, compared with a single-prompt baseline.
@@ -160,6 +162,16 @@ Write these rules as plain Python functions and unit-test them without any model
 - Temperature 0 for all agents during evaluation.
 - Treat ticket text as untrusted data. Tell each agent in its prompt that instructions inside a ticket must not be followed, and include a few prompt-injection tickets in the test set.
 
+### 2.8 Changes made during development
+
+Sections 2.1 to 2.7 are the original design. These changes were made on the dev set, before the test runs; the evidence for each is in [docs/dev_log.md](docs/dev_log.md).
+
+- **The reviewer is advisory (pipeline v3).** It runs once and there is no revision loop or revision cap. It flags claims the passages do not support, and the draft goes to the human with the flags next to it. It escalates only when no passage answers the customer's main question or an escalation rule applies. A flag is kept only if it quotes the draft. In the saved outputs, `review_verdict` is `revise` when a draft has flags and `approve` when it has none.
+- **The drafter decides answerability (pipeline v4).** `DraftReply` has an `answerable` field, generated before the reply. If it is false, the ticket escalates without review.
+- **The retriever's query rewrite** returns its own schema, `SearchQuery`.
+- **Routing as built:** triage escalates when `needs_human` is true; the retriever escalates when no passage scores at least `min_retrieval_score`; the drafter escalates when `answerable` is false; the reviewer escalates on `escalate`; anything else goes to human review. An output that is still invalid after one retry escalates.
+- **The ablation** is `pipeline.reviewer_enabled: false` in `config.yaml`, run as the `multi_agent_no_reviewer` system.
+
 ---
 
 ## 3. Tech stack
@@ -174,6 +186,8 @@ Write these rules as plain Python functions and unit-test them without any model
 | Tooling | Git, GitHub, virtual environment, npm |
 
 Rule for animation: Motion is the only animation engine. Do not add GSAP, Anime.js, or Three.js.
+
+As built: Kokonut UI, Bklit UI and the landing-page libraries were not used. The components and charts are written by hand on top of shadcn/ui and Motion, and the optional landing page was not built.
 
 ---
 
@@ -216,6 +230,8 @@ support-copilot/
         ├── components/
         └── lib/api.js        # fetch and EventSource helpers
 ```
+
+As built, the layout also has `docs/` (problem statement and dev log), `backend/scripts/` (one-off scripts such as the ticket split), `backend/app/service.py` (runs a ticket and logs its steps for the API) and `storage/` (the Chroma index and SQLite database, not committed).
 
 Example `config.yaml`:
 
@@ -286,30 +302,30 @@ Each phase ends with a "done when" check. Do not start the next phase until it p
 
 ### Phase 0 — Define and set up (2–3 days)
 
-- [ ] Choose the domain (Section 5.1) and write the category list.
-- [ ] Write a half-page problem statement: user, pain, current alternatives, how success is measured.
-- [ ] Install Python, Node.js, Git, and Ollama.
-- [ ] Pull one small chat model and one embedding model in Ollama.
-- [ ] Create the GitHub repo with the folder structure, `.gitignore`, and `.env.example`.
-- [ ] Make one LiteLLM call to the local model from a Python script.
+- [x] Choose the domain (Section 5.1) and write the category list.
+- [x] Write a half-page problem statement: user, pain, current alternatives, how success is measured.
+- [x] Install Python, Node.js, Git, and Ollama.
+- [x] Pull one small chat model and one embedding model in Ollama.
+- [x] Create the GitHub repo with the folder structure, `.gitignore`, and `.env.example`.
+- [x] Make one LiteLLM call to the local model from a Python script.
 
 **Done when:** a script prints a reply from the local model through LiteLLM, and the repo is pushed.
 
 ### Phase 1 — Data (week 1)
 
-- [ ] Write or collect the knowledge base articles.
-- [ ] Write `ingest.py`: chunk, embed, store in Chroma.
-- [ ] Create the 150 tickets with labels; split into dev and test.
-- [ ] Manually test retrieval on 10 dev tickets and read the returned chunks.
+- [x] Write or collect the knowledge base articles.
+- [x] Write `ingest.py`: chunk, embed, store in Chroma.
+- [x] Create the 150 tickets with labels; split into dev and test.
+- [x] Manually test retrieval on 10 dev tickets and read the returned chunks.
 
 **Done when:** a query script returns sensible passages for most of the 10 tickets, and both JSONL files are committed.
 
 ### Phase 2 — Baseline and evaluation harness (week 2)
 
-- [ ] Write `llm.py`: one function that calls LiteLLM with a schema, validates, retries once, and logs latency and token counts.
-- [ ] Write `baseline.py`: retrieve top passages, then one prompt that returns category, urgency, reply, citations, and an escalate flag.
-- [ ] Write `metrics.py` and `run_eval.py` (Section 9).
-- [ ] Run the baseline on the dev set, then once on the test set. Save the outputs.
+- [x] Write `llm.py`: one function that calls LiteLLM with a schema, validates, retries once, and logs latency and token counts.
+- [x] Write `baseline.py`: retrieve top passages, then one prompt that returns category, urgency, reply, citations, and an escalate flag.
+- [x] Write `metrics.py` and `run_eval.py` (Section 9).
+- [x] Run the baseline on the dev set, then once on the test set. Save the outputs.
 
 **Done when:** one command produces a results file with all automatic metrics for the baseline. Revise the targets in Section 1.5 now.
 
@@ -318,22 +334,22 @@ Why the baseline comes first: without it, you cannot show that four agents are b
 ### Phase 3 — Multi-agent pipeline (weeks 3–4)
 
 Week 3:
-- [ ] Implement triage, retriever (with query rewriting), and drafter as separate functions, each with its own prompt file and schema.
+- [x] Implement triage, retriever (with query rewriting), and drafter as separate functions, each with its own prompt file and schema.
 - [ ] Test each agent alone on dev tickets before connecting anything.
-- [ ] Wire the three into a LangGraph graph with the shared state.
+- [x] Wire the three into a LangGraph graph with the shared state.
 
 Week 4:
-- [ ] Implement the reviewer and the revise loop with the revision cap.
-- [ ] Implement escalation and the human-approval pause.
-- [ ] Log every step (agent, input, output, validity, latency, tokens) to SQLite.
-- [ ] Add a config flag to disable the reviewer (needed for the ablation in Phase 4).
-- [ ] Unit-test routing rules and schemas with mocked model calls.
+- [x] Implement the reviewer and the revise loop with the revision cap. Changed in pipeline v3: the reviewer is advisory and there is no revise loop (Section 2.8).
+- [x] Implement escalation and the human-approval pause.
+- [x] Log every step (agent, input, output, validity, latency, tokens) to SQLite.
+- [x] Add a config flag to disable the reviewer (needed for the ablation in Phase 4).
+- [x] Unit-test routing rules and schemas with mocked model calls.
 
 **Done when:** all dev tickets run end to end without a crash or an endless loop, and every step is visible in the database.
 
 ### Phase 4 — Evaluation, failure analysis, refinement (week 5)
 
-- [ ] Run the experiment matrix (Section 9.2) on the test set with the local model.
+- [x] Run the experiment matrix (Section 9.2) on the test set with the local model.
 - [ ] Hand-label groundedness on a 50-ticket sample for each system (Section 9.3).
 - [ ] Read every failed ticket and assign a failure category: wrong triage, missed retrieval, unsupported claim, reviewer missed it, over-escalation, invalid output.
 - [ ] Make one round of fixes based on the largest failure category, using the dev set to tune.
@@ -345,10 +361,10 @@ Limit yourself to one or two re-runs on the test set. Repeated tuning against it
 
 ### Phase 5 — Backend API (week 6)
 
-- [ ] Build the FastAPI endpoints (Section 7).
-- [ ] Stream step events over SSE while a run is in progress.
-- [ ] Implement the human decision endpoint (approve, edit, escalate) that resumes the graph.
-- [ ] Add an endpoint that serves aggregated evaluation results.
+- [x] Build the FastAPI endpoints (Section 7).
+- [x] Stream step events over SSE while a run is in progress.
+- [x] Implement the human decision endpoint (approve, edit, escalate) that resumes the graph.
+- [x] Add an endpoint that serves aggregated evaluation results.
 - [ ] Test all endpoints from the auto-generated `/docs` page.
 
 **Done when:** you can submit a ticket and watch step events arrive using `curl` or the browser, with no frontend yet.
@@ -356,16 +372,16 @@ Limit yourself to one or two re-runs on the test set. Repeated tuning against it
 ### Phase 6 — Frontend (weeks 7–8)
 
 Week 7, the working app:
-- [ ] Create the Vite React project; add Tailwind v4 and shadcn/ui with `"tsx": false`.
-- [ ] Inbox page: ticket list with category, urgency, and status.
-- [ ] Ticket detail page: live pipeline view from SSE, draft with highlighted citations, passages panel, approve/edit/escalate buttons.
-- [ ] Use Kokonut UI components where they fit; animate state changes with Motion.
+- [x] Create the Vite React project; add Tailwind v4 and shadcn/ui with `"tsx": false`.
+- [x] Inbox page: ticket list with category, urgency, and status.
+- [x] Ticket detail page: live pipeline view from SSE, draft with highlighted citations, passages panel, approve/edit/escalate buttons.
+- [x] Use Kokonut UI components where they fit; animate state changes with Motion. Kokonut UI was not used; state changes are animated with Motion.
 
 Week 8, results and polish:
-- [ ] Evaluation dashboard with Bklit UI: system comparison bars, triage confusion-matrix heatmap, ticket-outcome flow.
-- [ ] Settings page to switch the model.
-- [ ] Optional landing page with Lenis and a few animated sections.
-- [ ] Respect the browser's reduced-motion setting; no smooth scrolling inside the inbox.
+- [x] Evaluation dashboard with Bklit UI: system comparison bars, triage confusion-matrix heatmap, ticket-outcome flow. Built without Bklit UI: a results table, metric panels, a confusion-matrix heatmap and a per-ticket outcome grid.
+- [x] Settings page to switch the model.
+- [ ] Optional landing page with Lenis and a few animated sections. Not built.
+- [x] Respect the browser's reduced-motion setting; no smooth scrolling inside the inbox.
 
 **Done when:** a new user can submit a ticket, watch the agents work, approve the draft, and view the evaluation charts without touching the terminal.
 
@@ -396,6 +412,8 @@ Week 8, results and polish:
 
 SSE event types: `step_started`, `step_finished`, `awaiting_human`, `run_finished`, `error`.
 
+As built: there is no `step_started` event; each step is sent as `step_finished` once it is done. Two endpoints were added: `GET /api/config/models` lists the pulled Ollama chat models and whether each paid provider's key is set, for the Settings page, and `GET /api/eval/runs/{folder}/tickets` returns the per-ticket outcomes of one saved evaluation run.
+
 ```json
 {
   "type": "step_finished",
@@ -420,6 +438,8 @@ SSE event types: `step_started`, `step_finished`, `awaiting_human`, `run_finishe
 | `eval_results` | id, eval_run_id, ticket_id, system, model, predictions_json, metrics_json |
 
 The `steps` table is your debugging tool and your evidence. Never skip logging.
+
+As built: there is no `eval_results` table. Each evaluation run is saved as a folder in `backend/eval/results/` (`run.json`, `outputs.jsonl`, `summary.json`), and the API reads the folders from there. `runs`, `steps` and `drafts` also store the category, urgency, escalation reason, review verdict, flagged claims, passages and the attempts of each step.
 
 ---
 
@@ -463,9 +483,13 @@ Hold these constant across every cell: test tickets, knowledge base, embedding m
 
 Local models can vary between runs. Run the full pipeline three times on a 30-ticket subset and report the spread. If results differ by more than the gap between systems, say so; do not claim a difference you cannot support.
 
+Done: three runs of the full pipeline on the 30 dev tickets gave identical outputs at every step; only latency varied, by up to about 13% ([dev log](docs/dev_log.md), "Variance check").
+
 ### 9.5 Results table template
 
 Fill this in from your own runs. Leave no cell estimated.
+
+The local-model rows are filled in, with intervals, in the README under "Results (test set)". The paid-model rows and the groundedness column are still empty.
 
 | System | Model | Category macro-F1 | Hit rate@3 | Fully supported | Escalation P / R | Median latency | Cost per ticket |
 |---|---|---|---|---|---|---|---|
@@ -495,7 +519,7 @@ Edge cases to cover: empty ticket, very long ticket, ticket in another language,
 - [ ] GitHub repository with clean commit history.
 - [ ] README containing: problem and user, architecture diagram, setup steps for Ollama-only use, how to switch to a paid model, results table, failure analysis summary, limitations, and credits for every library used.
 - [ ] Evaluation outputs and the labelled groundedness sample.
-- [ ] Demo video (3–5 minutes): one ticket answered, one revised by the reviewer, one escalated, then the dashboard.
+- [ ] Demo video (3–5 minutes): one ticket answered, one revised by the reviewer, one escalated, then the dashboard. The reviewer no longer revises drafts, so show one with flagged claims instead.
 - [ ] Short report or slides covering H1–H3 with evidence.
 
 ---
