@@ -40,3 +40,26 @@ One change, to how the records are written and to the instructions that go with 
 - Each return is one line: received or not, refund amount, and the date it was issued or is due.
 - An order number that is not on the sender's account gets its own entry, "Not found: no order with this number on this email address. Give no details about it."
 - `records.md` tells the drafter to start from the summary, to give both the amount and the date for a refund, and that a not-found reply is a complete answer.
+
+Result (same 14 should-answer dev tickets): version 2 passed 4 with the original phrase lists, unchanged from iteration 1, but on different tickets, and escalated 2 instead of 3. Reading the replies showed two kinds of failure:
+
+- **Real errors.** It still said a blanket and a blender could be returned after their windows had closed (O028, O051), although the block said "Return window: closed". It answered a customer who reported an order they did not place (O060) and wrote "No charges were posted to your account for this order", which the records do not say; version 1 escalated it. It gave a refund's amount but not its date, or the reverse (O019, O058). The drafter marked a correct not-found reply as unanswerable, so the ticket escalated (O035).
+- **Correct replies the phrase lists missed.** "has not yet been shipped" (O010), "you can still proceed with a return" (O025) and "Order FG-79943 is not found on your email address" (O038) were all right but matched no accepted phrasing.
+
+## Iteration 3: wider phrase lists, the return window in the summary, the fraud rule
+
+Two changes to the system and one to the scoring:
+
+- **Scoring.** Generic synonyms were added to the accepted phrasings in `scripts/make_order_tickets.py`, for example "not found", "has not yet shipped" and "window closed", and the split files were rebuilt. The script's output was checked: the same tickets in the same split, and each changed list only gained phrasings (11 facts in dev, 32 in test). This is a change to gold labels after seeing dev outputs, made before any test run and applied to both systems. Rescored with the new lists, iteration 1 passes 4 of 14 and iteration 2 passes 7 of 14; version 1 passes 1 of 14 in both.
+- **Summary line.** For a delivered order, the summary now says whether the 30-day return window is open, until when, or that it closed on a date "so it can no longer be returned".
+- **Fraud rule.** `records.md` now says to set `answerable` to false when the customer reports an order or a charge they did not make. The drafter never sees the escalation rules (only triage and the reviewer do), and with records in front of it such a ticket looks answerable.
+
+This is the last dev iteration. Whatever its result, the pipeline is frozen after it and run once on the test tickets.
+
+Result: version 2 passes 7 of 14 should-answer dev tickets and version 1 passes 1 (paired exact McNemar test, p = 0.07); version 2 escalates 2 of them against 6. No reply revealed another customer's data or stated an order fact the records do not contain. The fraud report (O060) is escalated again. Both closed-window tickets (O028, O051) now say the item can no longer be returned, but they leave out the date the window closed, so they still fail. The other failures are also omissions: a refund's amount or date (O019, O058) and the "48 hours" of the label-created rule (O003). Two tickets are escalated before the lookup: O004 by triage, O035 by the drafter.
+
+The dev result is under the 70% pass mark. The pipeline is frozen here, as planned, and not tuned further against that number.
+
+## Frozen for the test run
+
+Prompts, rendering and routing are frozen at the commit that adds this section. Each system runs once on the 45 order test tickets, and version 2 runs once on the 120 version 1 test tickets for the regression check.
