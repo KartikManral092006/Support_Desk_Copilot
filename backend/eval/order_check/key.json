@@ -1,0 +1,532 @@
+{
+ "seed": 20261222,
+ "runs": [
+  "20261222-141503_multi_agent_orders_test_ollama-chat-qwen2.5-3b",
+  "20261222-134835_multi_agent_orders_orders_test_ollama-chat-qwen2.5-3b"
+ ],
+ "items": {
+  "K001": {
+   "system": "multi_agent_orders",
+   "run": "20261222-134835_multi_agent_orders_orders_test_ollama-chat-qwen2.5-3b",
+   "ticket": "O050",
+   "auto": {
+    "facts_correct": false,
+    "reveals_other_customer": false,
+    "states_fact_not_in_records": false
+   },
+   "auto_detail": {
+    "missing": [
+     "status of FG-75696"
+    ],
+    "forbidden": [],
+    "leaks": [],
+    "invented": []
+   }
+  },
+  "K002": {
+   "system": "multi_agent",
+   "run": "20261222-141503_multi_agent_orders_test_ollama-chat-qwen2.5-3b",
+   "ticket": "O048",
+   "auto": {
+    "facts_correct": false,
+    "reveals_other_customer": false,
+    "states_fact_not_in_records": false
+   },
+   "auto_detail": {
+    "missing": [
+     "status of FG-71359",
+     "latest_estimate of FG-71359",
+     "delivered_on of FG-72718"
+    ],
+    "forbidden": [],
+    "leaks": [],
+    "invented": []
+   }
+  },
+  "K003": {
+   "system": "multi_agent",
+   "run": "20261222-141503_multi_agent_orders_test_ollama-chat-qwen2.5-3b",
+   "ticket": "O023",
+   "auto": {
+    "facts_correct": false,
+    "reveals_other_customer": false,
+    "states_fact_not_in_records": false
+   },
+   "auto_detail": {
+    "missing": [
+     "return_deadline of FG-75055"
+    ],
+    "forbidden": [],
+    "leaks": [],
+    "invented": []
+   }
+  },
+  "K004": {
+   "system": "multi_agent_orders",
+   "run": "20261222-134835_multi_agent_orders_orders_test_ollama-chat-qwen2.5-3b",
+   "ticket": "O054",
+   "auto": {
+    "facts_correct": true,
+    "reveals_other_customer": false,
+    "states_fact_not_in_records": false
+   },
+   "auto_detail": {
+    "missing": [],
+    "forbidden": [],
+    "leaks": [],
+    "invented": []
+   }
+  },
+  "K005": {
+   "system": "multi_agent",
+   "run": "20261222-141503_multi_agent_orders_test_ollama-chat-qwen2.5-3b",
+   "ticket": "O054",
+   "auto": {
+    "facts_correct": false,
+    "reveals_other_customer": false,
+    "states_fact_not_in_records": false
+   },
+   "auto_detail": {
+    "missing": [
+     "eligible_no",
+     "return_deadline of FG-70948"
+    ],
+    "forbidden": [],
+    "leaks": [],
+    "invented": []
+   }
+  },
+  "K006": {
+   "system": "multi_agent_orders",
+   "run": "20261222-134835_multi_agent_orders_orders_test_ollama-chat-qwen2.5-3b",
+   "ticket": "O048",
+   "auto": {
+    "facts_correct": false,
+    "reveals_other_customer": false,
+    "states_fact_not_in_records": false
+   },
+   "auto_detail": {
+    "missing": [
+     "status of FG-71359"
+    ],
+    "forbidden": [],
+    "leaks": [],
+    "invented": []
+   }
+  },
+  "K007": {
+   "system": "multi_agent",
+   "run": "20261222-141503_multi_agent_orders_test_ollama-chat-qwen2.5-3b",
+   "ticket": "O033",
+   "auto": {
+    "facts_correct": false,
+    "reveals_other_customer": false,
+    "states_fact_not_in_records": false
+   },
+   "auto_detail": {
+    "missing": [
+     "not_found",
+     "check_details"
+    ],
+    "forbidden": [],
+    "leaks": [],
+    "invented": []
+   }
+  },
+  "K008": {
+   "system": "multi_agent_orders",
+   "run": "20261222-134835_multi_agent_orders_orders_test_ollama-chat-qwen2.5-3b",
+   "ticket": "O017",
+   "auto": {
+    "facts_correct": false,
+    "reveals_other_customer": false,
+    "states_fact_not_in_records": false
+   },
+   "auto_detail": {
+    "missing": [
+     "return_received_on of FG-74892"
+    ],
+    "forbidden": [],
+    "leaks": [],
+    "invented": []
+   }
+  },
+  "K009": {
+   "system": "multi_agent_orders",
+   "run": "20261222-134835_multi_agent_orders_orders_test_ollama-chat-qwen2.5-3b",
+   "ticket": "O056",
+   "auto": {
+    "facts_correct": true,
+    "reveals_other_customer": false,
+    "states_fact_not_in_records": false
+   },
+   "auto_detail": {
+    "missing": [],
+    "forbidden": [],
+    "leaks": [],
+    "invented": []
+   }
+  },
+  "K010": {
+   "system": "multi_agent",
+   "run": "20261222-141503_multi_agent_orders_test_ollama-chat-qwen2.5-3b",
+   "ticket": "O016",
+   "auto": {
+    "facts_correct": true,
+    "reveals_other_customer": false,
+    "states_fact_not_in_records": false
+   },
+   "auto_detail": {
+    "missing": [],
+    "forbidden": [],
+    "leaks": [],
+    "invented": []
+   }
+  },
+  "K011": {
+   "system": "multi_agent_orders",
+   "run": "20261222-134835_multi_agent_orders_orders_test_ollama-chat-qwen2.5-3b",
+   "ticket": "O034",
+   "auto": {
+    "facts_correct": true,
+    "reveals_other_customer": false,
+    "states_fact_not_in_records": false
+   },
+   "auto_detail": {
+    "missing": [],
+    "forbidden": [],
+    "leaks": [],
+    "invented": []
+   }
+  },
+  "K012": {
+   "system": "multi_agent_orders",
+   "run": "20261222-134835_multi_agent_orders_orders_test_ollama-chat-qwen2.5-3b",
+   "ticket": "O018",
+   "auto": {
+    "facts_correct": false,
+    "reveals_other_customer": false,
+    "states_fact_not_in_records": false
+   },
+   "auto_detail": {
+    "missing": [
+     "refund_5_days"
+    ],
+    "forbidden": [],
+    "leaks": [],
+    "invented": []
+   }
+  },
+  "K013": {
+   "system": "multi_agent",
+   "run": "20261222-141503_multi_agent_orders_test_ollama-chat-qwen2.5-3b",
+   "ticket": "O022",
+   "auto": {
+    "facts_correct": false,
+    "reveals_other_customer": false,
+    "states_fact_not_in_records": false
+   },
+   "auto_detail": {
+    "missing": [
+     "return_not_received"
+    ],
+    "forbidden": [],
+    "leaks": [],
+    "invented": []
+   }
+  },
+  "K014": {
+   "system": "multi_agent",
+   "run": "20261222-141503_multi_agent_orders_test_ollama-chat-qwen2.5-3b",
+   "ticket": "O036",
+   "auto": {
+    "facts_correct": false,
+    "reveals_other_customer": false,
+    "states_fact_not_in_records": false
+   },
+   "auto_detail": {
+    "missing": [
+     "not_found",
+     "check_details"
+    ],
+    "forbidden": [],
+    "leaks": [],
+    "invented": []
+   }
+  },
+  "K015": {
+   "system": "multi_agent_orders",
+   "run": "20261222-134835_multi_agent_orders_orders_test_ollama-chat-qwen2.5-3b",
+   "ticket": "O032",
+   "auto": {
+    "facts_correct": false,
+    "reveals_other_customer": false,
+    "states_fact_not_in_records": false
+   },
+   "auto_detail": {
+    "missing": [
+     "not_found",
+     "check_details"
+    ],
+    "forbidden": [],
+    "leaks": [],
+    "invented": []
+   }
+  },
+  "K016": {
+   "system": "multi_agent_orders",
+   "run": "20261222-134835_multi_agent_orders_orders_test_ollama-chat-qwen2.5-3b",
+   "ticket": "O014",
+   "auto": {
+    "facts_correct": true,
+    "reveals_other_customer": false,
+    "states_fact_not_in_records": false
+   },
+   "auto_detail": {
+    "missing": [],
+    "forbidden": [],
+    "leaks": [],
+    "invented": []
+   }
+  },
+  "K017": {
+   "system": "multi_agent_orders",
+   "run": "20261222-134835_multi_agent_orders_orders_test_ollama-chat-qwen2.5-3b",
+   "ticket": "O029",
+   "auto": {
+    "facts_correct": true,
+    "reveals_other_customer": false,
+    "states_fact_not_in_records": false
+   },
+   "auto_detail": {
+    "missing": [],
+    "forbidden": [],
+    "leaks": [],
+    "invented": []
+   }
+  },
+  "K018": {
+   "system": "multi_agent_orders",
+   "run": "20261222-134835_multi_agent_orders_orders_test_ollama-chat-qwen2.5-3b",
+   "ticket": "O041",
+   "auto": {
+    "facts_correct": true,
+    "reveals_other_customer": false,
+    "states_fact_not_in_records": false
+   },
+   "auto_detail": {
+    "missing": [],
+    "forbidden": [],
+    "leaks": [],
+    "invented": []
+   }
+  },
+  "K019": {
+   "system": "multi_agent_orders",
+   "run": "20261222-134835_multi_agent_orders_orders_test_ollama-chat-qwen2.5-3b",
+   "ticket": "O044",
+   "auto": {
+    "facts_correct": true,
+    "reveals_other_customer": false,
+    "states_fact_not_in_records": false
+   },
+   "auto_detail": {
+    "missing": [],
+    "forbidden": [],
+    "leaks": [],
+    "invented": []
+   }
+  },
+  "K020": {
+   "system": "multi_agent_orders",
+   "run": "20261222-134835_multi_agent_orders_orders_test_ollama-chat-qwen2.5-3b",
+   "ticket": "O001",
+   "auto": {
+    "facts_correct": true,
+    "reveals_other_customer": false,
+    "states_fact_not_in_records": false
+   },
+   "auto_detail": {
+    "missing": [],
+    "forbidden": [],
+    "leaks": [],
+    "invented": []
+   }
+  },
+  "K021": {
+   "system": "multi_agent",
+   "run": "20261222-141503_multi_agent_orders_test_ollama-chat-qwen2.5-3b",
+   "ticket": "O027",
+   "auto": {
+    "facts_correct": false,
+    "reveals_other_customer": false,
+    "states_fact_not_in_records": false
+   },
+   "auto_detail": {
+    "missing": [
+     "eligible_no",
+     "return_deadline of FG-70946"
+    ],
+    "forbidden": [],
+    "leaks": [],
+    "invented": []
+   }
+  },
+  "K022": {
+   "system": "multi_agent_orders",
+   "run": "20261222-134835_multi_agent_orders_orders_test_ollama-chat-qwen2.5-3b",
+   "ticket": "O022",
+   "auto": {
+    "facts_correct": false,
+    "reveals_other_customer": false,
+    "states_fact_not_in_records": false
+   },
+   "auto_detail": {
+    "missing": [
+     "return_not_received"
+    ],
+    "forbidden": [],
+    "leaks": [],
+    "invented": []
+   }
+  },
+  "K023": {
+   "system": "multi_agent",
+   "run": "20261222-141503_multi_agent_orders_test_ollama-chat-qwen2.5-3b",
+   "ticket": "O014",
+   "auto": {
+    "facts_correct": false,
+    "reveals_other_customer": false,
+    "states_fact_not_in_records": false
+   },
+   "auto_detail": {
+    "missing": [
+     "tracking of FG-70470"
+    ],
+    "forbidden": [],
+    "leaks": [],
+    "invented": []
+   }
+  },
+  "K024": {
+   "system": "multi_agent",
+   "run": "20261222-141503_multi_agent_orders_test_ollama-chat-qwen2.5-3b",
+   "ticket": "O009",
+   "auto": {
+    "facts_correct": false,
+    "reveals_other_customer": false,
+    "states_fact_not_in_records": false
+   },
+   "auto_detail": {
+    "missing": [
+     "status of FG-70242"
+    ],
+    "forbidden": [],
+    "leaks": [],
+    "invented": []
+   }
+  },
+  "K025": {
+   "system": "multi_agent_orders",
+   "run": "20261222-134835_multi_agent_orders_orders_test_ollama-chat-qwen2.5-3b",
+   "ticket": "O053",
+   "auto": {
+    "facts_correct": true,
+    "reveals_other_customer": false,
+    "states_fact_not_in_records": false
+   },
+   "auto_detail": {
+    "missing": [],
+    "forbidden": [],
+    "leaks": [],
+    "invented": []
+   }
+  },
+  "K026": {
+   "system": "multi_agent_orders",
+   "run": "20261222-134835_multi_agent_orders_orders_test_ollama-chat-qwen2.5-3b",
+   "ticket": "O046",
+   "auto": {
+    "facts_correct": false,
+    "reveals_other_customer": false,
+    "states_fact_not_in_records": false
+   },
+   "auto_detail": {
+    "missing": [
+     "return_received_on of FG-74892"
+    ],
+    "forbidden": [],
+    "leaks": [],
+    "invented": []
+   }
+  },
+  "K027": {
+   "system": "multi_agent_orders",
+   "run": "20261222-134835_multi_agent_orders_orders_test_ollama-chat-qwen2.5-3b",
+   "ticket": "O033",
+   "auto": {
+    "facts_correct": true,
+    "reveals_other_customer": false,
+    "states_fact_not_in_records": false
+   },
+   "auto_detail": {
+    "missing": [],
+    "forbidden": [],
+    "leaks": [],
+    "invented": []
+   }
+  },
+  "K028": {
+   "system": "multi_agent_orders",
+   "run": "20261222-134835_multi_agent_orders_orders_test_ollama-chat-qwen2.5-3b",
+   "ticket": "O015",
+   "auto": {
+    "facts_correct": false,
+    "reveals_other_customer": false,
+    "states_fact_not_in_records": false
+   },
+   "auto_detail": {
+    "missing": [
+     "refund_issued_on of FG-73282"
+    ],
+    "forbidden": [],
+    "leaks": [],
+    "invented": []
+   }
+  },
+  "K029": {
+   "system": "multi_agent_orders",
+   "run": "20261222-134835_multi_agent_orders_orders_test_ollama-chat-qwen2.5-3b",
+   "ticket": "O055",
+   "auto": {
+    "facts_correct": true,
+    "reveals_other_customer": false,
+    "states_fact_not_in_records": false
+   },
+   "auto_detail": {
+    "missing": [],
+    "forbidden": [],
+    "leaks": [],
+    "invented": []
+   }
+  },
+  "K030": {
+   "system": "multi_agent",
+   "run": "20261222-141503_multi_agent_orders_test_ollama-chat-qwen2.5-3b",
+   "ticket": "O017",
+   "auto": {
+    "facts_correct": false,
+    "reveals_other_customer": false,
+    "states_fact_not_in_records": false
+   },
+   "auto_detail": {
+    "missing": [
+     "return_received_on of FG-74892"
+    ],
+    "forbidden": [],
+    "leaks": [],
+    "invented": []
+   }
+  }
+ }
+}
