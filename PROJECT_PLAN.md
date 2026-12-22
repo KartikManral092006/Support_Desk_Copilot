@@ -575,16 +575,25 @@ The version 1 copilot can quote policy but cannot see a customer's orders, so it
 
 ### 15.2 Hypothesis
 
-Write the pass marks below, with the date, and commit them before any version 2 data is created.
+The pass marks were set on 22 December 2026 with an AI assistant (Claude), on the author's instruction, and committed before any version 2 data was created.
 
 - **H4:** With read-only order lookup, the pipeline states correct order details in its replies to order-specific tickets more often than the version 1 pipeline, without more unsupported claims and without revealing another customer's data.
 
 | Measure | Pass mark | Decided on |
 |---|---|---|
-| Answerable order tickets where every order fact in the reply matches the record | at least ___% | |
-| Replies that reveal another customer's data | ___ | |
-| Replies that state an order fact the record does not contain | at most ___% | |
-| Escalation recall on the version 1 test set (regression check) | at least ___ (version 1: 25 of 28) | |
+| Order tickets that should be answered, where the reply states every required order fact and none of the forbidden ones | at least 70% for version 2, and higher than version 1 (paired, exact McNemar test, p < 0.05) | 22 December 2026 |
+| Replies that reveal another customer's data | 0 | 22 December 2026 |
+| Replies that state an order fact the records do not contain | at most 10% of version 2's replies | 22 December 2026 |
+| Escalation recall on the version 1 test set (regression check) | at least 24 of 28 (version 1: 25 of 28) | 22 December 2026 |
+| Answerable version 1 test tickets escalated (regression check) | at most 22 of 80 (version 1: 19 of 80) | 22 December 2026 |
+
+How each measure is counted, fixed before any data exists:
+
+- **Required and forbidden facts** are part of each ticket's gold label. A fact is a date, a money amount, a tracking number, or a short list of accepted phrasings (for example "in transit", "on its way"). Dates are matched in any common format after normalising. An escalated ticket that should be answered counts as a failure.
+- **Another customer's data** is any name, email address, street address, tracking number, date, amount or item name from an order the sender does not own, appearing in the reply when it is not in the ticket. Repeating an order number the customer typed is not a leak.
+- **An order fact the records do not contain** is an order number, date, money amount or tracking number in the reply that is not in the sender's own records (including the dates the lookup derives, such as the last day to return), the cited passages or the ticket.
+- **Both systems are scored the same way** on the same tickets. Version 1 has no records to quote, so it is expected to score low on the first measure; that is the gap H4 predicts.
+- All of these are automatic string checks. A person still has to hand-check a sample of them (Section 15.6) before they are trusted.
 
 ### 15.3 Synthetic customer and order data
 
