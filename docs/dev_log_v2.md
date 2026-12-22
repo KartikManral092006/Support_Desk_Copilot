@@ -63,3 +63,23 @@ The dev result is under the 70% pass mark. The pipeline is frozen here, as plann
 ## Frozen for the test run
 
 Prompts, rendering and routing are frozen at the commit that adds this section. Each system runs once on the 45 order test tickets, and version 2 runs once on the 120 version 1 test tickets for the regression check.
+
+## Test results
+
+The three runs were made on 22 December 2026 from a clean tree, one after another, each committed before the next began:
+
+| Run | System | Tickets | Folder |
+|---|---|---|---|
+| 1 | version 2 (`multi_agent_orders`) | 45 order test tickets | `20261222-134835_multi_agent_orders_orders_test_*` |
+| 2 | version 1 (`multi_agent`) | 45 order test tickets | `20261222-141503_multi_agent_orders_test_*` |
+| 3 | version 2 (`multi_agent_orders`) | 120 version 1 test tickets | `20261222-143349_multi_agent_orders_test_*` |
+
+The folder names of runs 2 and 3 read alike: system and split are joined with underscores, so `multi_agent` on `orders_test` and `multi_agent_orders` on `test` give the same words. Each folder's `run.json` says which is which.
+
+On the order tickets, version 2 passes 23 of 45 and version 1 passes 2 (21 against 0, exact McNemar p < 0.001). No reply revealed another customer's data or stated an order fact the records do not contain. The 70% pass mark is not met, so H4 is not supported as written. The failures are listed in the README ("Results on the order tickets"), and the full per-ticket report is [docs/v2_results/order_tickets_test.md](v2_results/order_tickets_test.md).
+
+Run 3 stopped after 47 of the 120 tickets: when it was next checked, neither the run nor the Ollama server was running. It was resumed from the same folder with `--resume` at 14:55, from commit 7f6234f with uncommitted documentation changes; `run.json` still records its start at 9012430 with a clean tree. Between those two commits `backend/app` changed only in the API endpoint that serves results to the Evaluation page, so every ticket ran through the same pipeline, prompts, config and articles.
+
+On the version 1 test set, version 2 gave the same output as version 1 on all 120 tickets: triage, escalation, reply text and citations (`python -m eval.compare_runs`, report in [docs/v2_results/regression_test.md](v2_results/regression_test.md)). Escalation recall is 25 of 28 and 19 of 80 answerable tickets are escalated, both inside the pass marks. That is expected rather than reassuring: these tickets have no sender email, so the lookup returns no records and the prompts are byte for byte version 1's. The check rules out a regression for tickets without an email; no out-of-scope, safety or injection ticket was run with records in the prompt.
+
+The test result matches the dev result (7 of 14, 50%): omissions are the main failure on both. Nothing was changed after the test runs.

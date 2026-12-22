@@ -2,6 +2,8 @@
 
 A multi-agent system that triages support tickets, drafts replies grounded in help documents, and escalates to a human when it is not confident. Runs free on local Ollama models; can switch to paid APIs by changing one value in `config.yaml`.
 
+It is for a support agent at a small online store who answers dozens of tickets a day. Before answering, they sort the ticket, find the policy that applies and write a reply the help articles mostly already contain. The copilot does those steps and shows its sources; the agent approves, edits or escalates every reply, and the copilot sends nothing itself.
+
 Full plan, hypotheses and evaluation design: [PROJECT_PLAN.md](PROJECT_PLAN.md).
 
 ## Status
@@ -15,7 +17,8 @@ Full plan, hypotheses and evaluation design: [PROJECT_PLAN.md](PROJECT_PLAN.md).
 | 4 - Evaluation and failure analysis | in progress: baseline, pipeline and no-reviewer ablation run once each on test; variance check done (three dev runs identical); failure analysis done (categories assigned with AI assistance, not yet checked by the author); groundedness labels not yet made; the planned fix round was dropped (see Failure analysis) |
 | 5 - Backend API | done: tickets, live step events (SSE), human decisions, config, eval summary |
 | 6 - Frontend | done: overview dashboard, ticket list and board with a preview pane, ticket review, evaluation dashboard, settings (optional landing page not built) |
-| 7 - Model comparison and delivery | not started: paid-model runs are optional and not done (no API key); results write-up, demo video and report to do |
+| 7 - Model comparison and delivery | in progress: paid-model runs are optional and not done (no API key); results written up here and in the [report](docs/report.md); demo video to record ([shot list](docs/demo_script.md)) |
+| v2 - Order lookup (H4) | done: read-only lookup over synthetic records, 60 order tickets (15 dev / 45 test), each system run once on test; H4 not supported (51% against a 70% pass mark, see Order lookup); hand-check of the automatic scores not yet done |
 
 Design changes made on the dev set, with evidence: [docs/dev_log.md](docs/dev_log.md).
 
@@ -113,6 +116,7 @@ Where the hypotheses stand:
 - **H3** (escalation catches most unanswerable tickets): supported on this test set, 22 of 24 for the pipeline against 11 of 24 for the baseline. The gain comes from triage and the drafter, not the reviewer.
 - **H1a** (the pipeline's replies are fully supported more often than the baseline's) and **H1b** (the reviewer's flags match human labels): waiting for the blind groundedness labels in `backend/eval/groundedness/`. H1 was split on 22 December 2026, before labelling, because the reviewer is advisory: it flags a draft but does not change it, so it cannot reduce unsupported claims by itself.
 - **H2** (closing the gap to a paid model): not tested; no paid model has been run.
+- **H4** (order lookup, version 2): not supported as written. Version 2 states the right order details in 23 of 45 order replies against 2 of 45 for version 1, with no leaks, but the pass mark was 70%. See [Results on the order tickets](#results-on-the-order-tickets-test-set).
 
 How to read these numbers:
 
@@ -159,6 +163,7 @@ Data:
 - The 28 help articles and all 150 tickets were generated with an LLM (Claude) from one fact sheet of store policies. The tickets share wording with the articles, which makes retrieval easier than it would be on real tickets. The planned subset of tickets written by classmates who had not seen the articles does not exist yet.
 - The gold labels were generated the same way. The planned human read-through of every label, T084 and T119 especially, had not been done when the test runs were made. Any label corrected from now on is corrected after seeing results, so each change will be listed with the results before and after it.
 - One fictional store, English only, US and Canada, with 87 article chunks. Real help centres are larger and less consistent; retrieval at that size is untested.
+- Version 2's 40 customers and 120 orders are synthetic and tidy, and the 60 order tickets were written with an AI assistant against them. Real order data has partial shipments, address changes and carrier exceptions that these records do not.
 
 Evaluation:
 
@@ -167,6 +172,8 @@ Evaluation:
 - Unequal tuning: the baseline prompt was tuned once on the dev set and the pipeline four times ([dev log](docs/dev_log.md), "Threats to validity"). Part of the pipeline's advantage may come from that extra effort rather than from splitting the work across agents.
 - Groundedness is labelled by the project's author: 100 replies to 50 tickets, with 15 of them labelled again by a classmate. System names are hidden, but reply length and style can still hint at which system wrote a reply. The sample covers only the 57 test tickets that all three systems answered, so it describes replies that would reach a person, not escalations.
 - H2 is untested: no paid model has been run.
+- The order measures are automatic string and date matches on 45 test tickets, not yet checked by a person. Version 2's prompts were tuned three times on 15 dev tickets; version 1 was not tuned for order tickets at all, because it has no records to quote.
+- The version 2 regression check used tickets without a customer email, so it could only confirm that those run exactly as in version 1. No out-of-scope, safety or legal ticket was run with order records in the prompt.
 - Prompt injection was tested only through 4 test tickets (T015, T034, T043, T057). That shows how the pipeline handles those cases, not that it is secure.
 
 System:
@@ -174,7 +181,7 @@ System:
 - The reviewer is advisory. It flags claims but never changes a draft, so a person has to read every flag. It flags 44 of the 69 drafts it passes on; whether those flags are right is what H1b measures.
 - The retriever rewrites the ticket into a search query. That query finds a gold article less often than the raw ticket text the baseline searches with (0.77 against 0.95), and some false escalations trace back to it ([dev log](docs/dev_log.md), "Remaining errors in v4").
 - Tickets enter only through `POST /api/tickets`: the web form, `curl` or the evaluation runner. No email inbox, helpdesk or CRM is connected, and an approved reply is recorded in SQLite, not sent to the customer. A real deployment would need a connector on each side, and fields a ticket does not have yet: the customer's identity, the channel and an outside ticket ID, so that follow-ups join the same ticket and replies go back to the right conversation.
-- There is no customer or order data. The copilot can quote policy but cannot look up a specific order; this is planned as H4 ([PROJECT_PLAN.md](PROJECT_PLAN.md), section 15).
+- Version 1 has no customer or order data: it can quote policy but cannot look up an order. Version 2 adds a read-only lookup over synthetic records (see Order lookup); there is still no connection to a real order system.
 - Built for one person on one machine: there is no login, so run it only on localhost. Tickets are processed one at a time.
 - English only: non-English tickets are escalated by design.
 
@@ -298,7 +305,39 @@ cd backend
 python -m eval.run_eval --system multi_agent --split orders_dev          # version 1, no records
 python -m eval.run_eval --system multi_agent_orders --split orders_dev   # version 2
 python -m eval.order_metrics <v1 run folder> <v2 run folder>              # paired comparison
+python -m eval.compare_runs <run folder> <run folder>                    # routing and triage, any split
 ```
+
+The Evaluation page has a tab for each order split, with the order-fact checks per ticket.
+
+### Results on the order tickets (test set)
+
+Each system ran once on the 45 held-out order tickets from a clean tree, with the same model, settings and articles as version 1. All 45 should be answered. Code: commit `da4fca1` (the version 1 run's commit, `d38f5f3`, only adds the version 2 results). Version 2 also ran once on the 120 version 1 test tickets as a regression check; that run was interrupted after 47 tickets and resumed with unchanged pipeline code ([dev log](docs/dev_log_v2.md)). Reports, ticket by ticket: [order tickets](docs/v2_results/order_tickets_test.md) and [regression check](docs/v2_results/regression_test.md).
+
+| Measure | Pass mark (set before any data) | Version 1 | Version 2 | Result |
+|---|---|---|---|---|
+| Replies stating every required order fact and no forbidden one | at least 70% for version 2, and higher than version 1 (p < 0.05) | 2/45 = 0.04 (0.01–0.15) | 23/45 = 0.51 (0.37–0.65) | **fail**: higher than version 1 (21 tickets against 0, p < 0.001) but under 70% |
+| Replies revealing another customer's data | 0 | 0/45 | 0/45 | pass |
+| Replies stating an order fact the records do not contain | at most 10% of version 2's replies | 0/30 | 0/40 | pass |
+| Escalation recall on the version 1 test set (regression) | at least 24/28 | 25/28 | 25/28 | pass |
+| Answerable version 1 test tickets escalated (regression) | at most 22/80 | 19/80 | 19/80 | pass |
+| Order tickets escalated instead of answered | none set | 15/45 | 5/45 | |
+| Replies flagged by the reviewer | none set | 24/30 | 23/40 | |
+| Median / p95 time per ticket | none set | 26.3 / 34.0 s | 34.7 / 54.7 s | |
+| Tokens per ticket | none set | 2,003 | 3,325 | |
+
+H4, as written, is **not supported**: version 2 states correct order details far more often than version 1 and revealed nothing about other customers, but about half of its replies still miss a required fact, below the 70% set in advance. The dev set gave the same picture (7 of 14 before the freeze).
+
+The regression checks pass, but they show less than the table suggests. The version 1 test tickets carry no customer email, so the lookup finds no records and version 2 sends exactly version 1's prompts; it gave the same output as version 1 on all 120 tickets. Adding the lookup changes nothing for a ticket without an email. How version 2 routes out-of-scope, safety or injection tickets that arrive with an email has not been tested ([regression report](docs/v2_results/regression_test.md)).
+
+All the order measures are automatic string and date matches. A blind sample of 30 replies is ready for a person to check in [backend/eval/order_check/](backend/eval/order_check/); until then, treat them as estimates. Times were measured on one laptop while other work was running during the version 2 run; on the dev set, with nothing else running, the medians were 34.8 s for version 2 and 21.9 s for version 1. The longer prompt with the records is the likely cause.
+
+Where version 2 failed (22 tickets). These were read with an AI assistant and have not yet been checked by the author:
+
+- **Escalated (5).** The drafter escalated three tickets asking about another customer's order (O040, O042, O043) instead of saying the order was not found. Nothing leaked, but a person has to answer them. Triage escalated two more before the lookup ran: a parcel one business day late, "Is it lost?" (O011), and an angry customer who says the order never shipped when the record shows it in transit (O059).
+- **A required fact left out (10).** The most common failure. The record has the answer but the reply skips it: the refund date (O015) or amount (O020), the day the warehouse received a return (O017, O046), the replacement-or-refund choice for a lost parcel (O012, O013), waiting 48 hours after a "delivered" scan (O057), the refund timeline (O018), or saying the order was not found and asking the customer to check the number (O032, O036).
+- **Something wrong or misleading (4).** O030 tells a customer an opened kettle can be returned, but the policy allows that only if it is defective. O008 says a parcel due between 22 and 28 December "will arrive before Christmas". O022 says a return that has not reached the warehouse "is being processed". O037 promises to look further into an order that is not on the customer's account. The reviewer flagged O008, O030 and O037.
+- **Probably right, but in words the check does not accept (3).** O048 gives the delivery window without saying the parcel is in transit, O050 says "has shipped" where the check expects "label created", and O052 says a label created 18 hours ago is "normal" without the 48-hour rule. Counting all three as passes would give 26/45 = 0.58, still under 70%.
 
 ## Switching models
 
@@ -313,11 +352,15 @@ Retrieval embeds queries through Ollama even when the chat model is a paid one, 
 ```
 config.yaml          models, thresholds, paths
 data/                knowledge base + ticket splits (see data/README.md)
+data/orders/         version 2: synthetic customers and orders, order tickets
 backend/app/         FastAPI app, schemas, LLM wrapper, agents, graph, baseline, KB ingest
-backend/eval/        metrics and experiment runner; results/ holds saved outputs
+backend/app/orders/  version 2: read-only order lookup and the records block
+backend/eval/        metrics and experiment runner; results/ holds saved outputs;
+                     groundedness/, failures/ and order_check/ hold the hand-labelling sheets
 backend/tests/       unit tests (mock the model)
 frontend/            React app: overview, tickets, ticket review, evaluation, settings (Vite, Tailwind, shadcn/ui, Motion)
-storage/             local Chroma index and SQLite DB (git-ignored)
+docs/                dev logs, report, demo shot list, version 2 result reports
+storage/             local Chroma index, SQLite DB and order DB (git-ignored)
 ```
 
 ## AI assistance

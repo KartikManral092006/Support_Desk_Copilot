@@ -389,8 +389,8 @@ Week 8, results and polish:
 
 - [ ] Add API keys to `.env` and run the test set with one or two paid models (optional).
 - [ ] Add those rows to the results table, including cost and latency per ticket.
-- [ ] Write the README (Section 11).
-- [ ] Record a 3–5 minute demo video.
+- [x] Write the README (Section 11).
+- [ ] Record a 3–5 minute demo video. Shot list: [docs/demo_script.md](docs/demo_script.md).
 
 **Done when:** a stranger can clone the repo, follow the README, and run the system on Ollama alone.
 
@@ -516,11 +516,11 @@ Edge cases to cover: empty ticket, very long ticket, ticket in another language,
 
 ## 11. Final deliverables
 
-- [ ] GitHub repository with clean commit history.
-- [ ] README containing: problem and user, architecture diagram, setup steps for Ollama-only use, how to switch to a paid model, results table, failure analysis summary, limitations, and credits for every library used.
+- [x] GitHub repository with clean commit history.
+- [x] README containing: problem and user, architecture diagram, setup steps for Ollama-only use, how to switch to a paid model, results table, failure analysis summary, limitations, and credits for every library used. The groundedness row of the results table is still pending.
 - [ ] Evaluation outputs and the labelled groundedness sample.
 - [ ] Demo video (3–5 minutes): one ticket answered, one revised by the reviewer, one escalated, then the dashboard. The reviewer no longer revises drafts, so show one with flagged claims instead.
-- [ ] Short report or slides covering H1–H3 with evidence.
+- [x] Short report or slides covering H1–H3 with evidence: [docs/report.md](docs/report.md), which also covers H4. H1 is reported as pending until the labels exist.
 
 ---
 
@@ -646,6 +646,28 @@ How each measure is counted, fixed before any data exists:
 ### 15.8 Version 3, optional
 
 A real CRM adapter, using a sandbox account, behind the same lookup interface. API tokens stay in `.env`. Out of scope until version 2 has been reported.
+
+### 15.9 As built and result (22 December 2026)
+
+Built as planned in 15.3 to 15.6, on the branch `v2-order-lookup`, with these differences:
+
+- All 60 order tickets were written with an AI assistant (Claude); none were written by hand or by classmates, and the author has not yet reviewed them (`data/orders/README.md`). The gold order facts are computed from the records by a script, not typed.
+- The accepted phrasings for the gold facts were widened once after the second dev iteration, before any test run, for both systems (`docs/dev_log_v2.md`, iteration 3).
+- No groundedness labels were planned for version 2's replies. The hand-check sheet in `backend/eval/order_check/` covers the order measures only.
+
+Each system ran once on the 45 order test tickets, and version 2 once on the 120 version 1 test tickets. Against the pass marks in 15.2:
+
+| Measure | Pass mark | Version 1 | Version 2 | Result |
+|---|---|---|---|---|
+| Order facts correct | at least 70%, and higher than version 1 | 2/45 | 23/45 = 51% (p < 0.001 against version 1) | fail |
+| Replies revealing another customer's data | 0 | 0 | 0 | pass |
+| Replies stating an order fact not in the records | at most 10% | 0/30 | 0/40 | pass |
+| Escalation recall, version 1 test set | at least 24 of 28 | 25 | 25 | pass |
+| Answerable version 1 test tickets escalated | at most 22 of 80 | 19 | 19 | pass |
+
+On the version 1 test set, version 2 gave the same output as version 1 on all 120 tickets: those tickets have no sender email, so no records reach the prompts. The regression checks therefore pass by construction and say nothing about tickets that come with an email.
+
+H4 is not supported as written. All order measures are automatic until the hand-check is done. Details and failure analysis: README, "Results on the order tickets".
 
 ---
 
