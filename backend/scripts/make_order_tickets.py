@@ -26,7 +26,7 @@ STATUS_PHRASES = {
     "in transit": ["in transit", "on its way", "on the way", "with the carrier"],
     "out for delivery": ["out for delivery"],
     "label created": ["label created", "label has been created", "label was created", "label is created"],
-    "processing": ["processing", "being prepared", "hasn't shipped", "has not shipped", "not shipped yet", "not yet shipped", "hasn't been shipped", "has not been shipped"],
+    "processing": ["processing", "being prepared", "hasn't shipped", "has not shipped", "not shipped yet", "not yet shipped", "hasn't been shipped", "has not been shipped", "not yet been shipped", "hasn't yet shipped", "has not yet shipped", "yet to ship", "yet to be shipped"],
     "cancelled": ["cancelled", "canceled"],
 }
 STRONG_YES = ["you can still return", "you have until", "is still eligible", "are still eligible", "is still within", "are still within"]
@@ -34,10 +34,11 @@ NEGATIVE = [
     "not eligible", "no longer eligible", "isn't eligible", "aren't eligible", "cannot be returned", "can't be returned",
     "can not be returned", "no longer be returned", "outside the 30-day", "outside our 30-day", "outside the return window",
     "past the 30-day", "beyond the 30-day", "more than 30 days", "has passed", "has closed", "has ended", "has expired",
+    "window closed", "window is closed", "no longer within", "can no longer return", "can't return", "cannot return", "unable to accept",
 ]
 PHRASES = {
     "eligible_yes": (
-        ["you can return", "you can still return", "can be returned", "is eligible", "are eligible", "still eligible", "you have until", "within the return window", "within the 30-day", "eligible for return", "eligible for a return"],
+        ["you can return", "you can still return", "can be returned", "is eligible", "are eligible", "still eligible", "you have until", "within the return window", "within the 30-day", "eligible for return", "eligible for a return", "can still proceed with a return", "can still send it back", "still time to return", "you're still within", "you are still within", "window is open"],
         NEGATIVE,
     ),
     "eligible_no": (NEGATIVE, STRONG_YES),
@@ -53,11 +54,11 @@ PHRASES = {
         [],
     ),
     "not_found": (
-        ["couldn't find", "could not find", "can't find", "cannot find", "can not find", "unable to find", "wasn't able to find", "was not able to find", "not able to find", "don't see", "do not see", "couldn't locate", "could not locate", "unable to locate", "no order", "not linked", "isn't linked", "is not linked", "not associated", "isn't associated", "doesn't match", "does not match"],
+        ["couldn't find", "could not find", "can't find", "cannot find", "can not find", "unable to find", "wasn't able to find", "was not able to find", "not able to find", "don't see", "do not see", "couldn't locate", "could not locate", "unable to locate", "no order", "not linked", "isn't linked", "is not linked", "not associated", "isn't associated", "doesn't match", "does not match", "not found", "no record of", "isn't on your", "is not on your", "not on your account", "not in our system"],
         [],
     ),
     "check_details": (
-        ["check the order number", "double-check", "double check", "confirm the order number", "verify the order number", "order number is correct", "email address you used", "email you used", "email used", "email address used", "email on the order", "email address on the order", "email associated", "email linked", "from the email", "same email"],
+        ["check the order number", "double-check", "double check", "confirm the order number", "verify the order number", "order number is correct", "email address you used", "email you used", "email used", "email address used", "email on the order", "email address on the order", "email associated", "email linked", "from the email", "same email", "check the number", "check your order number", "correct order number", "using that email", "write from"],
         [],
     ),
     "change_open": (["Cancel/Edit", "still within the 1-hour", "still within 1 hour", "within the 1-hour", "can still change", "can still update", "can still edit", "still be changed", "still change"], []),

@@ -38,7 +38,12 @@ def summary(order: dict[str, Any]) -> str:
             return f"processing, not shipped yet. It can still be changed or cancelled until {moment(derived['change_or_cancel_until'])}."
         return "processing, not shipped yet. It can no longer be changed or cancelled."
     if shipment.get("delivered_at"):
-        return f"delivered on {day(shipment['delivered_at'])}."
+        delivered = f"delivered on {day(shipment['delivered_at'])}."
+        if derived.get("return_window_open") == "yes":
+            return f"{delivered} The 30-day return window is open until {day(derived['last_day_to_return'])}."
+        if derived.get("return_window_open") == "no":
+            return f"{delivered} The 30-day return window closed on {day(derived['last_day_to_return'])}, so it can no longer be returned."
+        return delivered
     window = f"between {day(shipment['estimated_delivery_from'])} and {day(shipment['estimated_delivery_to'])}"
     if shipment["status"] == "label created":
         hours = derived.get("hours_at_label_created", "?")
