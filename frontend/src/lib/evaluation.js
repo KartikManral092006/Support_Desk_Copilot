@@ -2,9 +2,10 @@ export const SYSTEM_NAME = {
   baseline: 'Baseline',
   multi_agent_no_reviewer: 'Pipeline, no reviewer',
   multi_agent: 'Pipeline',
+  multi_agent_orders: 'Pipeline with order lookup',
 }
 
-export const SYSTEM_ORDER = ['baseline', 'multi_agent_no_reviewer', 'multi_agent']
+export const SYSTEM_ORDER = ['baseline', 'multi_agent_no_reviewer', 'multi_agent', 'multi_agent_orders']
 
 const pick = (path) => (summary) => path.split('.').reduce((v, k) => (v == null ? undefined : v[k]), summary)
 

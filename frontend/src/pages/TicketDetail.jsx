@@ -155,6 +155,7 @@ function TicketDetail({ id }) {
           <h1 className="mt-1 max-w-[48ch] text-2xl font-semibold tracking-tight text-balance">
             {ticket.subject || 'No subject'}
           </h1>
+          {ticket.sender_email && <p className="mt-1 text-sm text-ink-soft">From {ticket.sender_email}</p>}
         </div>
         <motion.span
           key={ticket.status}

@@ -23,6 +23,12 @@ function describe(step, run) {
           <span className="mt-1 block">{out.summary}</span>
         </>
       )
+    case 'lookup': {
+      if (!out.sender_email) return 'No customer email on this ticket, so no orders were looked up.'
+      const found = out.customer_found ? `Found ${plural(out.order_ids.length, 'order')} for ${out.sender_email}.` : `No account uses ${out.sender_email}.`
+      const missing = out.not_found.length ? ` No order ${out.not_found.join(', ')} for this email.` : ''
+      return found + missing
+    }
     case 'retriever': {
       const passages = run.passages ?? []
       const best = passages.length ? Math.max(...passages.map((p) => p.score)) : null
@@ -86,8 +92,9 @@ function Marker({ state, number, delay }) {
 export function PipelineSteps({ run, liveSeqs }) {
   const [shown, setShown] = useState(null)
   const byAgent = Object.fromEntries(run.steps.map((s) => [s.agent, s]))
+  const steps = STEPS.filter((s) => s.agent !== 'lookup' || run.system === 'multi_agent_orders' || byAgent.lookup)
   const active = ACTIVE.has(run.final_status)
-  const nextIndex = STEPS.findIndex((s) => !byAgent[s.agent])
+  const nextIndex = steps.findIndex((s) => !byAgent[s.agent])
   const shownStep = shown && byAgent[shown]
 
   return (
@@ -101,8 +108,8 @@ export function PipelineSteps({ run, liveSeqs }) {
         </span>
       </div>
 
-      <ol className="grid gap-px bg-rule sm:grid-cols-2 xl:grid-cols-4" aria-live="polite">
-        {STEPS.map((def, index) => {
+      <ol className={cn('grid gap-px bg-rule sm:grid-cols-2', steps.length === 5 ? 'xl:grid-cols-5' : 'xl:grid-cols-4')} aria-live="polite">
+        {steps.map((def, index) => {
           const step = byAgent[def.agent]
           let state = 'skipped'
           if (step) state = step.valid ? 'done' : 'failed'
@@ -162,7 +169,13 @@ export function PipelineSteps({ run, liveSeqs }) {
                     onClick={() => setShown(shown === def.agent ? null : def.agent)}
                     className="mt-3 text-sm text-fern-deep underline-offset-4 hover:underline"
                   >
-                    {shown === def.agent ? 'Hide model output' : 'Show model output'}
+                    {def.agent === 'lookup'
+                      ? shown === def.agent
+                        ? 'Hide records'
+                        : 'Show records'
+                      : shown === def.agent
+                        ? 'Hide model output'
+                        : 'Show model output'}
                   </button>
                 </>
               )}
@@ -180,9 +193,13 @@ export function PipelineSteps({ run, liveSeqs }) {
           transition={{ duration: 0.3, ease: EASE }}
           className="overflow-hidden border-t bg-canvas/60 px-5 py-4"
         >
-          <p className="text-sm font-semibold">{STEPS.find((d) => d.agent === shown)?.name}: model output</p>
+          <p className="text-sm font-semibold">
+            {STEPS.find((d) => d.agent === shown)?.name}: {shown === 'lookup' ? 'records given to the drafter and reviewer (synthetic data)' : 'model output'}
+          </p>
           <pre className="mt-2 max-h-80 overflow-auto rounded-md border bg-sheet p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap text-ink">
-            {JSON.stringify(shownStep.output ?? shownStep.attempts, null, 2)}
+            {shown === 'lookup'
+              ? (shownStep.output?.records ?? 'No records: the ticket has no customer email.')
+              : JSON.stringify(shownStep.output ?? shownStep.attempts, null, 2)}
           </pre>
         </motion.div>
       )}

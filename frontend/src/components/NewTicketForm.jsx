@@ -12,6 +12,7 @@ const MAX_BODY = 5000
 export function NewTicketForm({ onCancel, onCreated, bare = false }) {
   const navigate = useNavigate()
   const [subject, setSubject] = useState('')
+  const [email, setEmail] = useState('')
   const [body, setBody] = useState('')
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
@@ -25,7 +26,7 @@ export function NewTicketForm({ onCancel, onCreated, bare = false }) {
     setSending(true)
     setError('')
     try {
-      const created = await api.createTicket(subject.trim(), body.trim())
+      const created = await api.createTicket(subject.trim(), body.trim(), email.trim())
       onCreated?.(created)
       navigate(`/tickets/${created.ticket_id}`)
     } catch (err) {
@@ -45,6 +46,20 @@ export function NewTicketForm({ onCancel, onCreated, bare = false }) {
           </p>
         </div>
       )}
+
+      <div className="grid gap-2">
+        <Label htmlFor="ticket-email">Customer email</Label>
+        <Input
+          id="ticket-email"
+          type="email"
+          autoComplete="off"
+          value={email}
+          maxLength={254}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="Optional. Lets the copilot look up this customer's orders"
+          className="bg-sheet"
+        />
+      </div>
 
       <div className="grid gap-2">
         <Label htmlFor="ticket-subject">Subject</Label>

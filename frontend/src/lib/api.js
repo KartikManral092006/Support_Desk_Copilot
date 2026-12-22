@@ -28,8 +28,11 @@ export const api = {
   health: () => request('/api/health'),
   listTickets: () => request('/api/tickets').then((r) => r.tickets),
   getTicket: (id) => request(`/api/tickets/${encodeURIComponent(id)}`),
-  createTicket: (subject, body) =>
-    request('/api/tickets', { method: 'POST', body: JSON.stringify({ subject, body }) }),
+  createTicket: (subject, body, senderEmail) =>
+    request('/api/tickets', {
+      method: 'POST',
+      body: JSON.stringify({ subject, body, sender_email: senderEmail || null }),
+    }),
   config: () => request('/api/config'),
   models: () => request('/api/config/models'),
   switchModel: (chat) => request('/api/config/model', { method: 'PUT', body: JSON.stringify({ chat }) }),

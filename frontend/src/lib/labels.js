@@ -21,6 +21,7 @@ export const ESCALATION_REASON = {
 
 export const STEPS = [
   { agent: 'triage', name: 'Triage' },
+  { agent: 'lookup', name: 'Look up orders' },
   { agent: 'retriever', name: 'Search help articles' },
   { agent: 'drafter', name: 'Draft reply' },
   { agent: 'reviewer', name: 'Check against sources' },
